@@ -45,10 +45,15 @@ trap 'kill -- -"$server_pid" 2>/dev/null || true' EXIT
 python3 - "$server_dir" <<'PY'
 import pathlib,time,sys
 p=pathlib.Path(sys.argv[1])/'logs/latest.log'
+gradle_log=pathlib.Path(sys.argv[1])/'gradle.log'
 until=time.monotonic()+240
 while time.monotonic()<until:
     if p.exists() and 'Done (' in p.read_text(errors='replace'):
         break
+    if gradle_log.exists():
+        tail=gradle_log.read_text(errors='replace')[-20000:]
+        if 'BUILD FAILED' in tail:
+            raise SystemExit('Disposable server exited before startup:\n'+tail)
     time.sleep(1)
 else:
     raise SystemExit('Disposable server did not finish starting')

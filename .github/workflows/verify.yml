@@ -34,12 +34,25 @@ jobs:
       - name: Server interaction tests
         run: ./gradlew --no-daemon runGameTestServer
       - name: Client interaction tests
+        id: client
         run: bash scripts/client_interaction.sh
+      - name: Preserve early client failure details
+        if: ${{ !cancelled() && steps.client.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: samerecipe-client-failure-${{ github.sha }}
+          path: |
+            run/clienttest/logs/
+            run/clienttest/screenshots/
+            run/clienttest-server/logs/
+            run/clienttest-server/gradle.log
+          retention-days: 7
       - name: FastBench and EMI server interaction tests
+        id: packserver
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./gradlew --no-daemon -PpackIntegrations=true runGameTestServer
       - name: FastBench and EMI real client interaction tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.packserver.outcome == 'success' }}
         run: bash scripts/client_interaction.sh pack
       - name: Genuine Polymorph coexistence
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

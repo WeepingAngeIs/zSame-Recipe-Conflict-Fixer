@@ -34,7 +34,18 @@ public final class RecipeTestMod {
 
                 @Override
                 public StreamCodec<RegistryFriendlyByteBuf, DistinctRemainderRecipe> streamCodec() {
-                    return StreamCodec.unit(new DistinctRemainderRecipe());
+                    return new StreamCodec<>() {
+                        @Override
+                        public DistinctRemainderRecipe decode(RegistryFriendlyByteBuf buffer) {
+                            return new DistinctRemainderRecipe();
+                        }
+
+                        @Override
+                        public void encode(RegistryFriendlyByteBuf buffer, DistinctRemainderRecipe recipe) {
+                            // The serializer ID completely identifies this fixed test recipe.
+                            // No instance-identity comparison or variable payload is needed.
+                        }
+                    };
                 }
             });
     public static final Supplier<RecipeSerializer<IdenticalRemainderRecipe>> IDENTICAL_REMAINDER =
@@ -46,7 +57,17 @@ public final class RecipeTestMod {
 
                 @Override
                 public StreamCodec<RegistryFriendlyByteBuf, IdenticalRemainderRecipe> streamCodec() {
-                    return StreamCodec.unit(new IdenticalRemainderRecipe());
+                    return new StreamCodec<>() {
+                        @Override
+                        public IdenticalRemainderRecipe decode(RegistryFriendlyByteBuf buffer) {
+                            return new IdenticalRemainderRecipe();
+                        }
+
+                        @Override
+                        public void encode(RegistryFriendlyByteBuf buffer, IdenticalRemainderRecipe recipe) {
+                            // All ingredient, output and remainder data is fixed by this test serializer.
+                        }
+                    };
                 }
             });
 

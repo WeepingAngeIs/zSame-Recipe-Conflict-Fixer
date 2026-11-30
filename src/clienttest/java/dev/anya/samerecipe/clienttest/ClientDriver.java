@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
@@ -45,6 +46,7 @@ public final class ClientDriver {
     private static boolean initialized;
     private static boolean finished;
     private static boolean executingFrame;
+    private static boolean expectedDisconnect;
     private static volatile boolean screenshotDone = true;
     private static ClientRecipePicker.View oldView;
     private static ResourceLocation target;
@@ -74,6 +76,10 @@ public final class ClientDriver {
                 started = System.nanoTime();
             }
             frames++;
+            if (mc().screen instanceof DisconnectedScreen && !expectedDisconnect) {
+                throw new IllegalStateException("Unexpected connection loss at " + STEPS.get(index).name()
+                        + "; inspect the dedicated server and client logs for the protocol error");
+            }
             if (queuedScreenshot != null && totalFrames >= captureAfterFrame) {
                 String name = queuedScreenshot;
                 queuedScreenshot = null;
@@ -205,6 +211,7 @@ public final class ClientDriver {
             require(view().sessionId() != previousSession, "Session survived close/reopen");
             previousSession = view().sessionId();
             CHECKS.add("new open menu receives new session");
+            expectedDisconnect = true;
             mc().getConnection().getConnection().disconnect(Component.literal("Hosted reconnect verification"));
         });
         add("disconnect cleanup", () -> mc().player == null && frames > 15, () -> {
@@ -226,6 +233,7 @@ public final class ClientDriver {
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("samerecipe_test", path); }
 
     private static void connect() {
+        expectedDisconnect = false;
         ConnectScreen.startConnecting(new TitleScreen(), mc(), ServerAddress.parseString("127.0.0.1:25565"),
                 new ServerData("Hosted verification", "127.0.0.1:25565", ServerData.Type.OTHER), false, null);
     }
