@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "samerecipe_test:blue_ingredients"
+    }
+  ],
+  "result": {
+    "id": "minecraft:blue_wool",
+    "count": 2
+  }
+}

@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+issueTrackerURL="https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/issues"
+
+[[mods]]
+modId="samerecipe"
+version="${version}"
+displayName="Same Recipe Conflict Fixer"
+authors="anya6666"
+description='''A compact, server-validated recipe chooser for vanilla crafting menus. Choices belong to the open menu and are never saved on player items or attachments.'''
+
+[[dependencies.samerecipe]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.249,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.samerecipe]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="samerecipe.mixins.json"

@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="samerecipe_test"
+version="1.0"
+displayName="Same Recipe hosted test fixtures"
+description="Disposable hosted verification fixtures. Not part of the delivered mod."
+[[dependencies.samerecipe_test]]
+modId="samerecipe"
+type="required"
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"

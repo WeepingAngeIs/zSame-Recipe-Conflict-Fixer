@@ -1,0 +1,16 @@
+{
+  "samerecipe.choices": "Recipe choices",
+  "samerecipe.choices_count": "%s matching recipes",
+  "samerecipe.open": "Open recipe choices",
+  "samerecipe.collapse": "Collapse recipe choices",
+  "samerecipe.choose": "Click to choose this recipe",
+  "samerecipe.selected": "Selected recipe",
+  "samerecipe.waiting": "Applying choice…",
+  "samerecipe.output_count": "Makes %s",
+  "samerecipe.recipe_id": "Recipe: %s",
+  "samerecipe.keyboard_hint": "Tab to focus · Arrows to browse · Enter to choose · Esc to collapse",
+  "samerecipe.scroll_hint": "Scroll or use the arrows for more choices",
+  "samerecipe.range": "Choices %s–%s of %s",
+  "samerecipe.small_window": "Enlarge the window to show the output row",
+  "samerecipe.narrate_choice": "Choice %s of %s: %s, count %s"
+}

@@ -1,0 +1,17 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="samerecipe_clienttest"
+version="1.0"
+displayName="Same Recipe Hosted Client Verification"
+[[dependencies.samerecipe_clienttest]]
+modId="samerecipe"
+type="required"
+versionRange="[0.1,)"
+side="BOTH"
+[[dependencies.samerecipe_clienttest]]
+modId="samerecipe_test"
+type="required"
+versionRange="[1.0,)"
+side="BOTH"

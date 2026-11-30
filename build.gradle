@@ -1,0 +1,101 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+group = 'dev.anya.samerecipe'
+version = project.mod_version
+base.archivesName = 'same-recipe-conflict-fixer-1.21.1-neoforge'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.withSourcesJar()
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    clienttest {
+        compileClasspath += sourceSets.main.output + sourceSets.gametest.output
+        runtimeClasspath += sourceSets.main.output + sourceSets.gametest.output
+    }
+}
+
+configurations {
+    gametestImplementation.extendsFrom implementation
+    gametestRuntimeOnly.extendsFrom runtimeOnly
+    clienttestImplementation.extendsFrom gametestImplementation
+    clienttestRuntimeOnly.extendsFrom gametestRuntimeOnly
+}
+
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo(sourceSets.gametest)
+    addModdingDependenciesTo(sourceSets.clienttest)
+    mods {
+        samerecipe { sourceSet sourceSets.main }
+        samerecipe_test { sourceSet sourceSets.gametest }
+        samerecipe_clienttest { sourceSet sourceSets.clienttest }
+    }
+    runs {
+        client {
+            client()
+            loadedMods = [mods.samerecipe]
+            gameDirectory = file('run/client')
+        }
+        server {
+            server()
+            loadedMods = [mods.samerecipe]
+            gameDirectory = file('run/server')
+            programArgument '--nogui'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods.samerecipe, mods.samerecipe_test]
+            gameDirectory = file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'samerecipe_test'
+        }
+        clientTest {
+            client()
+            sourceSet = sourceSets.clienttest
+            loadedMods = [mods.samerecipe, mods.samerecipe_test, mods.samerecipe_clienttest]
+            gameDirectory = file('run/clienttest')
+            programArguments.addAll '--width', '1280', '--height', '720', '--username', 'RecipeQA'
+            systemProperty 'samerecipe.clienttest', 'true'
+        }
+        clientTestServer {
+            server()
+            sourceSet = sourceSets.clienttest
+            loadedMods = [mods.samerecipe, mods.samerecipe_test, mods.samerecipe_clienttest]
+            gameDirectory = file('run/clienttest-server')
+            programArgument '--nogui'
+            systemProperty 'samerecipe.clienttest', 'true'
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            jvmArgument '-Xmx2G'
+        }
+    }
+}
+
+repositories { mavenCentral() }
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.14.1')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version }
+}
+jar {
+    manifest.attributes('Implementation-Version': project.version,
+        'Implementation-Title': 'Same Recipe Conflict Fixer')
+}
