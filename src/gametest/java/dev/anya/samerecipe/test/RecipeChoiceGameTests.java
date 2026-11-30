@@ -3,13 +3,16 @@ package dev.anya.samerecipe.test;
 import com.mojang.authlib.GameProfile;
 import dev.anya.samerecipe.network.ChoicesPayload;
 import dev.anya.samerecipe.network.SelectPayload;
-import dev.anya.samerecipe.server.CraftingAccess;
 import dev.anya.samerecipe.server.RecipeChoices;
+import dev.anya.samerecipe.server.RecipeEligibilityEvent;
 import io.netty.channel.embedded.EmbeddedChannel;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,6 +22,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -34,6 +38,8 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 /** Exercises the actual patched menus/result slots on a disposable dedicated GameTest server. */
@@ -131,6 +137,22 @@ public final class RecipeChoiceGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = RecipeTestMod.ID, timeoutTicks = 200)
+    public static void staleNativeResultClickCannotAwardOutput(GameTestHelper helper) {
+        try (Context ctx = open(helper, false)) {
+            ctx.input(new ItemStack(Items.ECHO_SHARD));
+            ctx.choose("conflict_b");
+            ctx.assertOutput(Items.EMERALD, 3);
+            // Simulate an external mutation that has not emitted slotsChanged yet.
+            ctx.grid.getItem(0).shrink(1);
+            ctx.menu.clicked(0, 0, ClickType.PICKUP, ctx.player);
+            helper.assertTrue(ctx.menu.getCarried().isEmpty(), "A stale displayed result must not be awarded after its input vanished");
+            helper.assertTrue(ctx.menu.getSlot(0).getItem().isEmpty(), "The stale native result must be refreshed to empty");
+            helper.assertTrue(count(ctx.player, Items.EMERALD) == 0, "No alternate path may award the stale output");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = RecipeTestMod.ID, timeoutTicks = 200)
     public static void rapidSelectionUsesRevisionAndShiftCraftStaysSelected(GameTestHelper helper) {
         try (Context ctx = open(helper, false)) {
             ctx.input(new ItemStack(Items.ECHO_SHARD, 32));
@@ -143,6 +165,57 @@ public final class RecipeChoiceGameTests {
             helper.assertTrue(ctx.grid.isEmpty(), "Shift craft must consume all 32 ingredients once");
             helper.assertTrue(count(ctx.player, Items.EMERALD) == 96, "Shift craft must produce 32 times three selected emeralds");
             helper.assertTrue(count(ctx.player, Items.DIAMOND) == 0, "Shift craft must never switch to the other output");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = RecipeTestMod.ID, timeoutTicks = 200)
+    public static void identicalOutputsStillInvalidateOldCraftPacket(GameTestHelper helper) {
+        try (Context ctx = open(helper, false)) {
+            ctx.input(new ItemStack(Items.LAVA_BUCKET));
+            ctx.choose("identical_a");
+            int oldState = ctx.menu.getStateId();
+            ItemStack sameOutput = ctx.menu.getSlot(0).getItem().copy();
+            ctx.choose("identical_b");
+            helper.assertTrue(ItemStack.matches(sameOutput, ctx.menu.getSlot(0).getItem()), "This fixture requires identical outputs");
+            helper.assertTrue(ctx.menu.getStateId() != oldState, "Different recipe/remainder must advance native click state even when output is identical");
+            ctx.player.connection.handleContainerClick(new ServerboundContainerClickPacket(ctx.menu.containerId, oldState,
+                    0, 0, ClickType.PICKUP, ItemStack.EMPTY, new Int2ObjectOpenHashMap<>()));
+            helper.assertTrue(ctx.menu.getCarried().isEmpty() && ctx.grid.getItem(0).is(Items.LAVA_BUCKET),
+                    "Old native result-click packet must not consume or award a newly selected identical output");
+            ctx.menu.clicked(0, 0, ClickType.PICKUP, ctx.player);
+            helper.assertTrue(ctx.menu.getCarried().is(Items.OBSIDIAN) && ctx.grid.getItem(0).is(Items.GLASS_BOTTLE),
+                    "Fresh craft must use the newly selected remainder");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = RecipeTestMod.ID, timeoutTicks = 200)
+    public static void eligibilityChangedByCraftStopsRemainingShiftBatch(GameTestHelper helper) {
+        try (Context ctx = open(helper, false)) {
+            ctx.input(new ItemStack(Items.ECHO_SHARD, 3));
+            ctx.choose("conflict_b");
+            AtomicBoolean deny = new AtomicBoolean();
+            Consumer<RecipeEligibilityEvent> restrict = event -> {
+                if (event.player() == ctx.player && event.recipe().id().equals(id("conflict_b")) && deny.get()) event.setCanceled(true);
+            };
+            Consumer<PlayerEvent.ItemCraftedEvent> crafted = event -> {
+                if (event.getEntity() == ctx.player && event.getCrafting().is(Items.EMERALD)) deny.set(true);
+            };
+            NeoForge.EVENT_BUS.addListener(restrict);
+            NeoForge.EVENT_BUS.addListener(crafted);
+            try {
+                ctx.menu.clicked(0, 0, ClickType.QUICK_MOVE, ctx.player);
+                helper.assertTrue(deny.get(), "The real crafting event must have reached the fixture");
+                helper.assertTrue(count(ctx.player, Items.EMERALD) == 3,
+                        "A rule disabled after the first craft must stop later crafts in the same shift batch");
+                helper.assertTrue(ctx.grid.getItem(0).is(Items.ECHO_SHARD) && ctx.grid.getItem(0).getCount() == 2,
+                        "Rejected later batch steps must leave both remaining ingredients intact");
+                helper.assertTrue(count(ctx.player, Items.DIAMOND) == 0, "A stopped batch must not switch to another recipe");
+            } finally {
+                NeoForge.EVENT_BUS.unregister(restrict);
+                NeoForge.EVENT_BUS.unregister(crafted);
+            }
         }
         helper.succeed();
     }
@@ -235,7 +308,9 @@ public final class RecipeChoiceGameTests {
             ctx.choose("many_17");
             ctx.assertOutput(Items.PRISMARINE_CRYSTALS, 1);
             ctx.input(new ItemStack(Items.LAPIS_LAZULI));
-            helper.assertTrue(ctx.snapshot().choices().size() == 2, "Overlapping tag and exact item recipe must both match");
+            helper.assertTrue(ctx.snapshot().choices().stream().anyMatch(c -> c.recipeId().equals(id("tag_a")))
+                            && ctx.snapshot().choices().stream().anyMatch(c -> c.recipeId().equals(id("tag_b"))),
+                    "Overlapping tag and exact item recipe must both match alongside vanilla lapis recipes");
             ctx.choose("tag_b");
             ctx.assertOutput(Items.BLUE_CONCRETE, 2);
         }
@@ -314,7 +389,7 @@ public final class RecipeChoiceGameTests {
         helper.assertTrue(inventory ? menu.getClass() == InventoryMenu.class : menu.getClass() == CraftingMenu.class,
                 "Fixture must exercise the exact supported vanilla menu class");
         RecipeChoices.open(player, menu.containerId);
-        return new Context(helper, player, menu, ((CraftingAccess) menu).samerecipe$grid(), channel);
+        return new Context(helper, player, menu, (CraftingContainer) menu.getSlot(1).container, channel);
     }
 
     record Context(GameTestHelper helper, ServerPlayer player, AbstractContainerMenu menu,

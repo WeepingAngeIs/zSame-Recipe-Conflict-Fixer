@@ -59,7 +59,7 @@ public final class RecipeChoices {
         AbstractContainerMenu menu = player.containerMenu;
         if (menu.containerId != menuId || !supported(menu) || !menu.stillValid(player) || player.isSpectator()) return;
         if (!SameRecipe.chooserEnabled()) {
-            send(player, new ChoicesPayload(menuId, 0, 0, null, List.of(), "Chooser inactive: Polymorph is installed."));
+            send(player, new ChoicesPayload(menuId, 0, 0, null, List.of(), "Chooser inactive: " + SameRecipe.inactiveReason()));
             return;
         }
         MenuSession old = state(menu);
@@ -82,7 +82,11 @@ public final class RecipeChoices {
         }
         long tick = player.serverLevel().getGameTime();
         if (session.lastSelectionTick != tick) { session.lastSelectionTick = tick; session.selectionsThisTick = 0; }
-        boolean throttled = ++session.selectionsThisTick > 8;
+        // Bound rejected traffic too: one final rejection acknowledgement, then no further
+        // recipe scans or packet responses until the next server tick.
+        int requests = ++session.selectionsThisTick;
+        if (requests > 9) return;
+        boolean throttled = requests > 8;
         boolean valid = !throttled && !session.inClick && menu.stillValid(player) && !player.isSpectator()
                 && request.revision() == session.revision && !changed(session, ((CraftingAccess) menu).samerecipe$grid())
                 && session.snapshot != null && session.snapshot.choices().stream().anyMatch(c -> c.recipeId().equals(request.recipeId()));
@@ -117,6 +121,18 @@ public final class RecipeChoices {
                 && supported(menu) && player.containerMenu == menu && state(menu) != null) {
             refresh(menu, serverPlayer, true);
         }
+    }
+
+    /** FastBench 9.1.3 bridge: own updates only while this exact vanilla menu has an active session. */
+    public static boolean fastBenchUpdate(Level level, Player player, CraftingContainer grid, ResultContainer result, boolean queued) {
+        AbstractContainerMenu menu = player.containerMenu;
+        MenuSession session = state(menu);
+        if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer) || !SameRecipe.chooserEnabled()
+                || !supported(menu) || session == null || ((CraftingAccess) menu).samerecipe$grid() != grid) return false;
+        // FastBench batches consumption inside one operation. Replacing its cached recipe halfway
+        // through that operation would separate the output recipe from its consumption/remainders.
+        if (!queued || !session.inClick) refresh(menu, serverPlayer, true);
+        return true;
     }
 
     private static List<RecipeHolder<CraftingRecipe>> matching(AbstractContainerMenu menu, ServerPlayer player, CraftingInput input) {
@@ -156,19 +172,24 @@ public final class RecipeChoices {
             RecipeHolder<CraftingRecipe> chosen = wanted == null ? null : candidates.stream()
                     .filter(r -> r.id().equals(wanted)).findFirst().orElse(null);
             if (chosen == null && !session.inClick) {
-                // Preserve the exact active manager's default when no explicit choice exists.
+                // Preserve the active manager's default when accessible; otherwise use the
+                // first allowed candidate (e.g. limited-crafting knows only one alternative).
                 var defaultRecipe = player.serverLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, player.level());
                 if (defaultRecipe.isPresent()) {
                     ResourceLocation defaultId = defaultRecipe.get().id();
                     chosen = candidates.stream().filter(r -> r.id().equals(defaultId)).findFirst().orElse(null);
                 }
+                if (chosen == null && !candidates.isEmpty()) chosen = candidates.getFirst();
             }
             session.selected = chosen == null ? null : chosen.id();
             ItemStack output = chosen == null ? ItemStack.EMPTY : chosen.value().assemble(input, player.registryAccess());
             if (chosen != null && !access.samerecipe$result().setRecipeUsed(player.level(), player, chosen)) {
                 output = ItemStack.EMPTY; session.selected = null;
             }
-            applyResult(menu, player, access.samerecipe$result(), output);
+            if (chosen == null) access.samerecipe$result().setRecipeUsed(null);
+            // Bind every chooser revision to vanilla's click state ID, even if two recipes
+            // assemble identical stacks but differ in remainders, permissions, or ingredients.
+            applyResult(menu, player, access.samerecipe$result(), output, true);
             session.revision++;
             List<ChoicesPayload.Choice> visible = new ArrayList<>();
             for (RecipeHolder<CraftingRecipe> holder : candidates) {
@@ -189,7 +210,11 @@ public final class RecipeChoices {
     }
 
     private static void applyResult(AbstractContainerMenu menu, ServerPlayer player, ResultContainer result, ItemStack output) {
-        if (!ItemStack.matches(result.getItem(0), output)) {
+        applyResult(menu, player, result, output, false);
+    }
+
+    private static void applyResult(AbstractContainerMenu menu, ServerPlayer player, ResultContainer result, ItemStack output, boolean forceRevision) {
+        if (forceRevision || !ItemStack.matches(result.getItem(0), output)) {
             result.setItem(0, output.copy());
             menu.setRemoteSlot(0, output.copy());
             if (player.connection != null) player.connection.send(new ClientboundContainerSetSlotPacket(menu.containerId, menu.incrementStateId(), 0, output.copy()));
@@ -292,6 +317,19 @@ public final class RecipeChoices {
     public static void afterQuickMove(AbstractContainerMenu menu, Player player) {
         MenuSession session = state(menu);
         if (session != null && session.standaloneQuickMove) afterClick(menu, player);
+    }
+
+    /** Revalidates every iteration of FastBench's own internal shift-crafting loop. */
+    public static boolean fastBenchCanCraft(AbstractContainerMenu menu, Player player, CraftingRecipe recipe, CraftingInput input, Level level) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !SameRecipe.chooserEnabled() || !supported(menu)) return recipe.matches(input, level);
+        MenuSession session = state(menu);
+        if (session == null) return recipe.matches(input, level);
+        RecipeHolder<CraftingRecipe> holder = session.takingRecipe;
+        if (!session.inClick || session.epoch != RECIPE_EPOCH.get() || player.containerMenu != menu || holder == null
+                || holder.value() != recipe || !holder.id().equals(session.lockedRecipe)
+                || !menu.stillValid(player) || player.isSpectator()) return false;
+        var live = serverPlayer.serverLevel().getRecipeManager().byKey(holder.id());
+        return live.isPresent() && live.get().value() == recipe && eligible(menu, serverPlayer, input, holder);
     }
 
     /** Called within native ResultSlot.onTake while NeoForge's crafting-player context is installed. */

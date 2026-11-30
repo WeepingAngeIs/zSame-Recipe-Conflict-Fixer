@@ -2,13 +2,15 @@
   "required": true,
   "minVersion": "0.8",
   "package": "dev.anya.samerecipe.mixin",
+  "plugin": "dev.anya.samerecipe.mixin.CompatibilityMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "AbstractContainerMenuMixin",
     "CraftingMenuMixin",
     "InventoryMenuMixin",
     "ResultSlotMixin",
-    "ServerGamePacketListenerMixin"
+    "ServerGamePacketListenerMixin",
+    "FastBenchMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

@@ -14,7 +14,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       CI: 'true'
       LIBGL_ALWAYS_SOFTWARE: 'true'
@@ -32,6 +32,12 @@ jobs:
         run: ./gradlew --no-daemon runGameTestServer
       - name: Client interaction tests
         run: bash scripts/client_interaction.sh
+      - name: FastBench and EMI server interaction tests
+        run: ./gradlew --no-daemon -PpackIntegrations=true runGameTestServer
+      - name: FastBench and EMI real client interaction tests
+        run: bash scripts/client_interaction.sh pack
+      - name: Genuine Polymorph coexistence
+        run: ./gradlew --no-daemon -PpolymorphFixture=true runGameTestServer
       - name: Audit and stage exact test artifact
         run: python3 scripts/audit_artifact.py
       - name: Upload verified test JAR
@@ -50,13 +56,11 @@ jobs:
           path: |
             build/reports/
             build/test-results/
-            run/gametest/logs/
-            run/gametest/*.xml
-            run/clienttest/logs/
-            run/clienttest/screenshots/
-            run/clienttest/samerecipe-clienttest.json
-            run/clienttest-server/logs/
-            run/clienttest-server/samerecipe-serverchecks.json
-            run/clienttest-server/gradle.log
+            run/*/logs/
+            run/*/*.xml
+            run/*/screenshots/
+            run/*/samerecipe-clienttest.json
+            run/*/samerecipe-serverchecks.json
+            run/*/gradle.log
           if-no-files-found: warn
           retention-days: 30

@@ -14,20 +14,27 @@ public final class SameRecipe {
     public static final String MOD_ID = "samerecipe";
     public static final Logger LOGGER = LogUtils.getLogger();
     private static boolean chooserEnabled = true;
+    private static String inactiveReason = "";
 
     public SameRecipe(IEventBus modBus) {
-        chooserEnabled = !ModList.get().isLoaded("polymorph");
+        if (ModList.get().isLoaded("polymorph")) inactiveReason = "Polymorph is installed.";
+        ModList.get().getModContainerById("fastbench").ifPresent(container -> {
+            if (!container.getModInfo().getVersion().toString().equals("9.1.3")) inactiveReason = "This FastBench version has not been verified.";
+        });
+        chooserEnabled = inactiveReason.isEmpty();
         modBus.addListener(Network::register);
         NeoForge.EVENT_BUS.addListener(RecipeChoices::onContainerClosed);
         NeoForge.EVENT_BUS.addListener(RecipeChoices::onLogout);
         NeoForge.EVENT_BUS.addListener(RecipeChoices::onDatapackSync);
         NeoForge.EVENT_BUS.addListener(RecipeChoices::onPlayerTick);
         if (!chooserEnabled) {
-            LOGGER.warn("Same Recipe Conflict Fixer is inactive because Polymorph is installed; only one chooser may own crafting.");
+            LOGGER.warn("Same Recipe Conflict Fixer is inactive: {}", inactiveReason);
         }
     }
 
     public static boolean chooserEnabled() {
         return chooserEnabled;
     }
+
+    public static String inactiveReason() { return inactiveReason; }
 }

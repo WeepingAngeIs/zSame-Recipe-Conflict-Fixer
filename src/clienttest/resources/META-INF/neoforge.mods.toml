@@ -8,7 +8,7 @@ displayName="Same Recipe Hosted Client Verification"
 [[dependencies.samerecipe_clienttest]]
 modId="samerecipe"
 type="required"
-versionRange="[0.1,)"
+versionRange="[0,)"
 side="BOTH"
 [[dependencies.samerecipe_clienttest]]
 modId="samerecipe_test"

@@ -48,6 +48,10 @@ public final class ClientDriver {
     private static ClientRecipePicker.View oldView;
     private static ResourceLocation target;
     private static long previousSession;
+    private static ResourceLocation intermediateTarget;
+    private static String queuedScreenshot;
+    private static long captureAfterFrame;
+    private static long totalFrames;
 
     private ClientDriver() {}
 
@@ -55,6 +59,7 @@ public final class ClientDriver {
     public static void frame(RenderFrameEvent.Post event) {
         if (!Boolean.getBoolean("samerecipe.clienttest") || finished) return;
         try {
+            totalFrames++;
             if (!initialized) {
                 initialized = true;
                 InteractionTestMod.replies = reply -> {
@@ -64,7 +69,20 @@ public final class ClientDriver {
                 sequence();
                 started = System.nanoTime();
             }
-            if (++frames > 30 * 100 || System.nanoTime() - started > 100_000_000_000L) {
+            frames++;
+            if (queuedScreenshot != null && totalFrames >= captureAfterFrame) {
+                String name = queuedScreenshot;
+                queuedScreenshot = null;
+                capture(name);
+            }
+            if (intermediateTarget != null && ClientRecipePicker.view()
+                    .filter(v -> !v.pending() && !v.stale()).isPresent()) {
+                require(intermediateTarget.equals(view().selectedId()), "Intermediate choice was not acknowledged");
+                intermediateTarget = null;
+                clickChoice(target);
+            }
+            // Wall-clock timeout is independent of the software renderer's frame rate.
+            if (System.nanoTime() - started > 100_000_000_000L) {
                 throw new IllegalStateException("Timed out at " + STEPS.get(index).name()
                         + " screen=" + mc().screen + " view=" + ClientRecipePicker.view());
             }
@@ -111,7 +129,10 @@ public final class ClientDriver {
         });
         add("check single craft", () -> frames > 15, () -> command(8));
         add("open overflow", () -> reply(8), () -> command(9));
-        add("18 choices keyboard navigation", () -> ready(9, 18, CraftingScreen.class), () -> {
+        add("prepare 18-choice keyboard navigation", () -> ready(9, 18, CraftingScreen.class), () -> {
+            selectId(view().choices().getFirst());
+        });
+        add("18 choices keyboard navigation", ClientDriver::selected, () -> {
             checkLayout();
             var widget = pickerWidget();
             widget.setFocused(true);
@@ -120,6 +141,7 @@ public final class ClientDriver {
             require(view().focusedIndex() == 17, "End key did not focus last recipe");
             target = view().choices().get(17);
             require(widget.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0), "Enter did not select recipe");
+            require(view().pending(), "Keyboard selection did not await a server acknowledgement");
             CHECKS.add("18 choices: keyboard End + Enter, bounded scrolling");
         });
         add("overflow selection ack", ClientDriver::selected, () -> {
@@ -216,24 +238,40 @@ public final class ClientDriver {
     }
 
     private static boolean selected() {
-        return ClientRecipePicker.view().filter(v -> target.equals(v.selectedId()) && !v.pending() && !v.stale()).isPresent();
+        return intermediateTarget == null && target != null && ClientRecipePicker.view()
+                .filter(v -> target.equals(v.selectedId()) && !v.pending() && !v.stale()).isPresent();
     }
 
     private static void select(String recipe) {
-        target = id(recipe);
+        selectId(id(recipe));
+    }
+
+    private static void selectId(ResourceLocation desired) {
+        target = desired;
+        if (target.equals(view().selectedId())) {
+            // RecipeManager's default order is deliberately not assumed. Exercise an actual
+            // change and its acknowledgement, then return to the output required by the fixture.
+            intermediateTarget = view().choices().stream().filter(id -> !id.equals(target)).findFirst().orElseThrow();
+            clickChoice(intermediateTarget);
+        } else clickChoice(target);
+    }
+
+    private static void clickChoice(ResourceLocation desired) {
         if (!view().expanded()) click(ClientRecipePicker.layout().orElseThrow().trigger());
-        int candidate = view().choices().indexOf(target);
-        require(candidate >= 0, "Requested recipe missing: " + target);
+        int candidate = view().choices().indexOf(desired);
+        require(candidate >= 0, "Requested recipe missing: " + desired);
         var layout = ClientRecipePicker.layout().orElseThrow();
+        require(layout.capacity() > 0, "No candidate slots at the hosted viewport");
         while (candidate >= view().firstVisible() + layout.capacity()) click(layout.next());
         while (candidate < view().firstVisible()) click(layout.previous());
         click(layout.slots().get(candidate - view().firstVisible()));
         require(view().pending(), "UI did not wait for server acknowledgement");
-        CHECKS.add("mouse selected " + target.getPath());
+        CHECKS.add("mouse selected " + desired.getPath());
     }
 
     private static void click(PickerLayout.Rect rect) {
         require(mc().screen.mouseClicked(rect.centerX(), rect.centerY(), 0), "Picker did not consume click " + rect);
+        mc().screen.mouseReleased(rect.centerX(), rect.centerY(), 0);
     }
 
     private static void craft(ClickType clickType) {
@@ -267,8 +305,12 @@ public final class ClientDriver {
         mc().options.guiScale().set(scale);
         mc().resizeDisplay();
         checkLayout();
-        // Capture after rendering the resized screen on the following frame.
-        mc().execute(() -> capture(screenshot));
+        // Minecraft.execute may run inline on the render thread. Wait for two complete
+        // render events so the screenshot contains the resized framebuffer and GUI.
+        require(queuedScreenshot == null, "Screenshot already queued");
+        screenshotDone = false;
+        queuedScreenshot = screenshot;
+        captureAfterFrame = totalFrames + 2;
     }
 
     private static void capture(String name) {

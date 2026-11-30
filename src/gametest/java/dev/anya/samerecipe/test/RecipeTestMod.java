@@ -37,6 +37,18 @@ public final class RecipeTestMod {
                     return StreamCodec.unit(new DistinctRemainderRecipe());
                 }
             });
+    public static final Supplier<RecipeSerializer<IdenticalRemainderRecipe>> IDENTICAL_REMAINDER =
+            SERIALIZERS.register("identical_remainder", () -> new RecipeSerializer<IdenticalRemainderRecipe>() {
+                @Override
+                public MapCodec<IdenticalRemainderRecipe> codec() {
+                    return MapCodec.unit(IdenticalRemainderRecipe::new);
+                }
+
+                @Override
+                public StreamCodec<RegistryFriendlyByteBuf, IdenticalRemainderRecipe> streamCodec() {
+                    return StreamCodec.unit(new IdenticalRemainderRecipe());
+                }
+            });
 
     public RecipeTestMod(IEventBus bus) {
         SERIALIZERS.register(bus);
@@ -63,6 +75,28 @@ public final class RecipeTestMod {
         @Override
         public RecipeSerializer<?> getSerializer() {
             return DISTINCT_REMAINDER.get();
+        }
+    }
+
+    /** Same displayed output as its ordinary alternative, but a different consumption remainder. */
+    public static final class IdenticalRemainderRecipe extends ShapelessRecipe {
+        public IdenticalRemainderRecipe() {
+            super("", CraftingBookCategory.MISC, new ItemStack(Items.OBSIDIAN),
+                    NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.LAVA_BUCKET)));
+        }
+
+        @Override
+        public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+            NonNullList<ItemStack> remaining = NonNullList.withSize(input.size(), ItemStack.EMPTY);
+            for (int slot = 0; slot < input.size(); slot++) {
+                if (input.getItem(slot).is(Items.LAVA_BUCKET)) remaining.set(slot, new ItemStack(Items.GLASS_BOTTLE));
+            }
+            return remaining;
+        }
+
+        @Override
+        public RecipeSerializer<?> getSerializer() {
+            return IDENTICAL_REMAINDER.get();
         }
     }
 }
