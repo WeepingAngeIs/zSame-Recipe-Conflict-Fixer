@@ -44,6 +44,7 @@ public final class ClientDriver {
     private static long started;
     private static boolean initialized;
     private static boolean finished;
+    private static boolean executingFrame;
     private static volatile boolean screenshotDone = true;
     private static ClientRecipePicker.View oldView;
     private static ResourceLocation target;
@@ -57,7 +58,10 @@ public final class ClientDriver {
 
     @SubscribeEvent
     public static void frame(RenderFrameEvent.Post event) {
-        if (!Boolean.getBoolean("samerecipe.clienttest") || finished) return;
+        if (!Boolean.getBoolean("samerecipe.clienttest") || finished || executingFrame) return;
+        // Connecting, disconnecting and resizing can synchronously render another frame.
+        // Nested RenderFrameEvent callbacks must not run the current test step a second time.
+        executingFrame = true;
         try {
             totalFrames++;
             if (!initialized) {
@@ -95,6 +99,7 @@ public final class ClientDriver {
                 started = System.nanoTime();
             }
         } catch (Throwable failure) { fail(failure); }
+        finally { executingFrame = false; }
     }
 
     private static void sequence() {

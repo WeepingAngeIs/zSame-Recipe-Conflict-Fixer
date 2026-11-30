@@ -9,11 +9,14 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -41,6 +44,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /** Exercises the actual patched menus/result slots on a disposable dedicated GameTest server. */
 @PrefixGameTestTemplate(false)
@@ -91,12 +95,20 @@ public final class RecipeChoiceGameTests {
             ctx.player.getInventory().setItem(4, new ItemStack(Items.DIAMOND_SWORD));
             ctx.input(new ItemStack(Items.ECHO_SHARD, 4));
             CompoundTag playerBefore = ctx.player.saveWithoutId(new CompoundTag());
+            Set<ResourceLocation> liveAttachmentsBefore = existingAttachments(ctx.player);
             CompoundTag persistentBefore = ctx.player.getPersistentData().copy();
             ListTag inventoryBefore = ctx.player.getInventory().save(new ListTag()).copy();
             List<ItemStack> gridBefore = copyGrid(ctx.grid);
             ctx.choose("conflict_a");
             ctx.choose("conflict_b");
             CompoundTag playerAfter = ctx.player.saveWithoutId(new CompoundTag());
+            helper.assertTrue(liveAttachmentsBefore.equals(existingAttachments(ctx.player)),
+                    "Choosing must not create live attachments even if their serialized value would be empty");
+            helper.assertTrue(playerBefore.contains("neoforge:attachments") == playerAfter.contains("neoforge:attachments"),
+                    "Choosing must not introduce an empty serialized attachment root");
+            helper.assertTrue(NeoForgeRegistries.ATTACHMENT_TYPES.keySet().stream().noneMatch(key -> key.getNamespace().equals("samerecipe"))
+                            && BuiltInRegistries.DATA_COMPONENT_TYPE.keySet().stream().noneMatch(key -> key.getNamespace().equals("samerecipe")),
+                    "This chooser must register no saved attachment or item component type");
             helper.assertTrue(playerBefore.getCompound("neoforge:attachments").equals(playerAfter.getCompound("neoforge:attachments")),
                     "Choosing a recipe must not create or change saved player attachments");
             helper.assertTrue(persistentBefore.equals(ctx.player.getPersistentData()),
@@ -362,6 +374,14 @@ public final class RecipeChoiceGameTests {
         return result;
     }
 
+    private static Set<ResourceLocation> existingAttachments(ServerPlayer player) {
+        Set<ResourceLocation> result = new TreeSet<>();
+        for (var type : NeoForgeRegistries.ATTACHMENT_TYPES) {
+            if (player.hasData(type)) result.add(NeoForgeRegistries.ATTACHMENT_TYPES.getKey(type));
+        }
+        return result;
+    }
+
     static Context open(GameTestHelper helper, boolean inventory) {
         var server = helper.getLevel().getServer();
         var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "RecipeTest"), false);
@@ -388,7 +408,11 @@ public final class RecipeChoiceGameTests {
         AbstractContainerMenu menu = player.containerMenu;
         helper.assertTrue(inventory ? menu.getClass() == InventoryMenu.class : menu.getClass() == CraftingMenu.class,
                 "Fixture must exercise the exact supported vanilla menu class");
+        Set<ResourceLocation> beforeOpen = existingAttachments(player);
+        CompoundTag persistentBeforeOpen = player.getPersistentData().copy();
         RecipeChoices.open(player, menu.containerId);
+        helper.assertTrue(beforeOpen.equals(existingAttachments(player)) && persistentBeforeOpen.equals(player.getPersistentData()),
+                "Opening the chooser must not create live attachments or persistent player data");
         return new Context(helper, player, menu, (CraftingContainer) menu.getSlot(1).container, channel);
     }
 

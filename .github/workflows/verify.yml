@@ -26,17 +26,23 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Build and unit tests
+        id: build
         run: ./gradlew --no-daemon build
       - name: Server interaction tests
         run: ./gradlew --no-daemon runGameTestServer
       - name: Client interaction tests
         run: bash scripts/client_interaction.sh
       - name: FastBench and EMI server interaction tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./gradlew --no-daemon -PpackIntegrations=true runGameTestServer
       - name: FastBench and EMI real client interaction tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bash scripts/client_interaction.sh pack
       - name: Genuine Polymorph coexistence
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./gradlew --no-daemon -PpolymorphFixture=true runGameTestServer
       - name: Audit and stage exact test artifact
         run: python3 scripts/audit_artifact.py

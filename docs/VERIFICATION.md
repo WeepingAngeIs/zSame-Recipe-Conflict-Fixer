@@ -14,7 +14,7 @@ The production JAR excludes both `src/gametest` and `src/clienttest`. The intent
 | --- | --- |
 | Conflicting table recipes | One echo shard offers diamond x2 and emerald x3; select emerald, take once, click again, verify one input consumed and exactly three emeralds received. |
 | Inventory crafting and single recipe | Repeat selection in the real 2x2 inventory grid; then a single heart-of-the-sea recipe remains gold nugget x4. |
-| No persistent selection | Before/after selecting both alternatives, compare serialized player attachments, persistent data, inventory NBT, and ingredient item/component/count copies. Close releases the menu session. |
+| No persistent selection | Before/after opening and selecting alternatives, compare live attachment presence, serialized player attachments, persistent data, inventory NBT, and ingredient item/component/count copies. Assert this mod registers no attachment or item-component type. Close releases the menu session. |
 | Stale and forged selections | Change ingredient count; reject old revision, wrong container ID, wrong session ID, and nonexistent recipe ID without item changes. |
 | Stale native result click | Mutate an ingredient without notifying the menu, then take the still-displayed result; the server must refresh it and award nothing. |
 | Rapid clicks and shift craft | Replay a selection and shift-craft 32 inputs; obtain exactly 96 emeralds, no diamonds, and no remaining input. |
@@ -105,6 +105,14 @@ Source fingerprints: `JailPackState.java` SHA-256 `a9aecdf724f27d227a690f0470e6d
 The selection-only persistence test checks the relevant new risk directly: this chooser must add no player attachment, persistent key or item component. That observation is distinct from a complete Jail admission replay in the fingerprinted full pack. Removing Polymorph or adding this mod changes that runtime, so this build does not certify full admission compatibility or authorize a fingerprint change. The older Polymorph observations are historical context, not evidence against this new mod. Jail and Storage code, configurations and safeguards are untouched.
 
 ## Coverage boundaries
+
+### Loot and Recipe Manager
+
+The separate project's source at commit `14860acc5e00ddc0274e48274b424f346f436e78` was inspected read-only. Its [resource-scan mixin](https://github.com/WeepingAngeIs/zLoot-and-Recipe-Manager/blob/14860acc5e00ddc0274e48274b424f346f436e78/src/main/java/dev/anya/lootrecipe/mixin/ResourceScanMixin.java) calls [RuntimeHooks](https://github.com/WeepingAngeIs/zLoot-and-Recipe-Manager/blob/14860acc5e00ddc0274e48274b424f346f436e78/src/main/java/dev/anya/lootrecipe/RuntimeHooks.java), which filters recipe JSON through [RuleEngine](https://github.com/WeepingAngeIs/zLoot-and-Recipe-Manager/blob/14860acc5e00ddc0274e48274b424f346f436e78/src/main/java/dev/anya/lootrecipe/core/RuleEngine.java) before the active recipe manager loads it. Disabled recipe IDs are removed. Its [ManagerService](https://github.com/WeepingAngeIs/zLoot-and-Recipe-Manager/blob/14860acc5e00ddc0274e48274b424f346f436e78/src/main/java/dev/anya/lootrecipe/ManagerService.java) reloads resources and verifies that disabled IDs are absent from the active recipe manager.
+
+This chooser reads that same active recipe manager and invalidates its menu state on datapack sync. Therefore, the inspected implementation's removals do not need a separate runtime bridge. This is a source compatibility finding, not an executed combined-mod test or a claim about a later shipped LRM artifact.
+
+### Other menus and restrictions
 
 Vanilla table and inventory grids are the target. Tom's Storage terminals, modded backpacks, machines, custom grids and other workstation menus are not implicitly supported by matching a recipe type. Recipe-viewer transfer behavior and custom unlock/permission systems need their own compatible adapter and test. Removed recipes and standard NeoForge conditions are respected through the server's loaded recipe manager; arbitrary scripted access gates cannot be inferred from an item tooltip.
 

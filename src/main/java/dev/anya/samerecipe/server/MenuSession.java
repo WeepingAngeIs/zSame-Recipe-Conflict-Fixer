@@ -22,6 +22,7 @@ public final class MenuSession {
     boolean inClick;
     boolean standaloneQuickMove;
     boolean refreshing;
+    boolean publicationQueued;
     List<ItemStack> clickInputs = List.of();
     long lastSelectionTick = Long.MIN_VALUE;
     int selectionsThisTick;

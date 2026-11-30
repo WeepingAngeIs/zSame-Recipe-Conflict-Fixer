@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -76,10 +77,6 @@ public final class RecipeChoices {
         AbstractContainerMenu menu = player.containerMenu;
         MenuSession session = state(menu);
         if (!SameRecipe.chooserEnabled() || !supported(menu) || session == null) return;
-        if (request.menuId() != menu.containerId || request.sessionId() != session.id) {
-            publish(menu, player);
-            return;
-        }
         long tick = player.serverLevel().getGameTime();
         if (session.lastSelectionTick != tick) { session.lastSelectionTick = tick; session.selectionsThisTick = 0; }
         // Bound rejected traffic too: one final rejection acknowledgement, then no further
@@ -87,6 +84,10 @@ public final class RecipeChoices {
         int requests = ++session.selectionsThisTick;
         if (requests > 9) return;
         boolean throttled = requests > 8;
+        if (request.menuId() != menu.containerId || request.sessionId() != session.id) {
+            publish(menu, player);
+            return;
+        }
         boolean valid = !throttled && !session.inClick && menu.stillValid(player) && !player.isSpectator()
                 && request.revision() == session.revision && !changed(session, ((CraftingAccess) menu).samerecipe$grid())
                 && session.snapshot != null && session.snapshot.choices().stream().anyMatch(c -> c.recipeId().equals(request.recipeId()));
@@ -222,8 +223,20 @@ public final class RecipeChoices {
     }
 
     private static void publish(AbstractContainerMenu menu, ServerPlayer player) {
-        ChoicesPayload payload = snapshot(menu);
-        if (payload != null) send(player, payload);
+        MenuSession session = state(menu);
+        if (session == null || session.snapshot == null || session.publicationQueued || player.getServer() == null) return;
+        session.publicationQueued = true;
+        // Native handleContainerClick suppresses remote slot updates while clicked() runs.
+        // Defer until that stack has unwound, then flush inputs before the chooser snapshot.
+        // Coalescing also prevents rapid/replayed requests from flooding duplicate views.
+        player.getServer().tell(new TickTask(player.getServer().getTickCount(), () -> {
+            if (state(menu) != session) return;
+            session.publicationQueued = false;
+            if (player.containerMenu != menu || player.connection == null) return;
+            menu.broadcastChanges();
+            ChoicesPayload payload = session.snapshot;
+            if (payload != null) send(player, payload);
+        }));
     }
 
     private static void send(ServerPlayer player, ChoicesPayload payload) {
