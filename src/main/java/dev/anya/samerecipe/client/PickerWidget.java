@@ -37,6 +37,9 @@ final class PickerWidget extends AbstractWidget {
     private ResourceLocation pendingId;
     private int firstVisible;
     private int focusedIndex;
+    private boolean keyboardNavigation;
+    private int lastMouseX = Integer.MIN_VALUE;
+    private int lastMouseY = Integer.MIN_VALUE;
 
     PickerWidget(AbstractContainerScreen<?> screen) {
         super(0, 0, 12, 14, Component.translatable("samerecipe.choices"));
@@ -45,9 +48,10 @@ final class PickerWidget extends AbstractWidget {
         reposition();
     }
 
-    void accept(ChoicesPayload payload) {
+    boolean accept(ChoicesPayload payload) {
+        if (snapshot != null && payload.sessionId() < snapshot.sessionId()) return false;
         if (snapshot != null && snapshot.sessionId() == payload.sessionId()
-                && payload.revision() < snapshot.revision()) return;
+                && payload.revision() < snapshot.revision()) return false;
         boolean newSession = snapshot == null || snapshot.sessionId() != payload.sessionId();
         boolean firstConflict = snapshot == null || snapshot.choices().size() < 2;
         if (newSession || (pending && payload.revision() > pendingRevision)) {
@@ -61,6 +65,7 @@ final class PickerWidget extends AbstractWidget {
         focusedIndex = selectedIndex();
         reposition();
         revealFocused();
+        return true;
     }
 
     void observeInputs() {
@@ -101,6 +106,8 @@ final class PickerWidget extends AbstractWidget {
     PickerLayout layout() { reposition(); return geometry; }
     long sessionId() { return snapshot == null ? 0 : snapshot.sessionId(); }
     boolean pending() { return pending; }
+    void noteKeyboardInput() { keyboardNavigation = true; }
+    void noteMouseInput() { keyboardNavigation = false; }
 
     ClientRecipePicker.View view() {
         return new ClientRecipePicker.View(screen.getMenu().containerId, sessionId(),
@@ -118,6 +125,9 @@ final class PickerWidget extends AbstractWidget {
 
     void draw(GuiGraphics graphics, int mouseX, int mouseY) {
         reposition();
+        if (lastMouseX != Integer.MIN_VALUE && (lastMouseX != mouseX || lastMouseY != mouseY)) keyboardNavigation = false;
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
         if (!visible) return;
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 350);
@@ -167,7 +177,7 @@ final class PickerWidget extends AbstractWidget {
     private void drawTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>();
         int index = choiceUnderMouse(mouseX, mouseY);
-        boolean keyboardTooltip = index < 0 && isFocused() && expanded && geometry.capacity() > 0;
+        boolean keyboardTooltip = index < 0 && isFocused() && keyboardNavigation && expanded && geometry.capacity() > 0;
         if (keyboardTooltip) index = focusedIndex;
         if (index >= 0 && index < count()) {
             ChoicesPayload.Choice choice = snapshot.choices().get(index);
@@ -186,7 +196,7 @@ final class PickerWidget extends AbstractWidget {
                 mouseX = r.centerX();
                 mouseY = r.bottom();
             }
-        } else if (geometry.trigger().contains(mouseX, mouseY) || (isFocused() && !expanded)) {
+        } else if (geometry.trigger().contains(mouseX, mouseY) || (isFocused() && keyboardNavigation && !expanded)) {
             lines.add(Component.translatable("samerecipe.choices_count", count()));
             lines.add(Component.translatable(expanded ? "samerecipe.collapse" : "samerecipe.open"));
             lines.add(Component.translatable("samerecipe.keyboard_hint").withStyle(ChatFormatting.GRAY));
@@ -221,6 +231,7 @@ final class PickerWidget extends AbstractWidget {
         if (!visible || button != GLFW.GLFW_MOUSE_BUTTON_LEFT || !isMouseOver(mouseX, mouseY)) return false;
         screen.setFocused(this);
         setFocused(true);
+        keyboardNavigation = false;
         if (geometry.trigger().contains(mouseX, mouseY)) {
             expanded = !expanded;
             revealFocused();
@@ -247,6 +258,7 @@ final class PickerWidget extends AbstractWidget {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!visible || !isFocused()) return false;
+        keyboardNavigation = true;
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && expanded) {
             expanded = false;
             return true;

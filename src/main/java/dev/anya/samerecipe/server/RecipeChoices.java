@@ -129,7 +129,10 @@ public final class RecipeChoices {
         AbstractContainerMenu menu = player.containerMenu;
         MenuSession session = state(menu);
         if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer) || !SameRecipe.chooserEnabled()
-                || !supported(menu) || session == null || ((CraftingAccess) menu).samerecipe$grid() != grid) return false;
+                || !supported(menu) || session == null) return false;
+        // FastBench's delayed RecipePayload has no menu ID. An old menu's queued update
+        // must not overwrite the currently open chooser's result on the client.
+        if (((CraftingAccess) menu).samerecipe$grid() != grid) return true;
         // FastBench batches consumption inside one operation. Replacing its cached recipe halfway
         // through that operation would separate the output recipe from its consumption/remainders.
         if (!queued || !session.inClick) refresh(menu, serverPlayer, true);

@@ -59,6 +59,13 @@ public final class ClientDriver {
     private ClientDriver() {}
 
     @SubscribeEvent
+    public static void beforeFrame(RenderFrameEvent.Pre event) {
+        // Disposable QA clients start with introductory, recipe-unlock and social toasts.
+        // Clear those before rendering, so screenshots show the tested picker itself.
+        if (Boolean.getBoolean("samerecipe.clienttest") && initialized && !finished) mc().getToasts().clear();
+    }
+
+    @SubscribeEvent
     public static void frame(RenderFrameEvent.Post event) {
         if (!Boolean.getBoolean("samerecipe.clienttest") || finished || executingFrame) return;
         // Connecting, disconnecting and resizing can synchronously render another frame.
@@ -83,7 +90,7 @@ public final class ClientDriver {
             if (queuedScreenshot != null && totalFrames >= captureAfterFrame) {
                 String name = queuedScreenshot;
                 queuedScreenshot = null;
-                capture(name);
+                captureNow(name);
             }
             if (intermediateTarget != null && ClientRecipePicker.view()
                     .filter(v -> !v.pending() && !v.stale()).isPresent()) {
@@ -113,10 +120,11 @@ public final class ClientDriver {
         add("open workbench", () -> mc().player != null, () -> command(1));
         add("click alternative output", () -> ready(1, 2, CraftingScreen.class), () -> select("conflict_b"));
         add("acknowledged workbench selection", ClientDriver::selected, () -> {
-            require(mc().player.containerMenu.getSlot(0).getItem().is(Items.EMERALD), "Normal output was not updated to selection");
+            require(mc().player.containerMenu.getSlot(0).getItem().is(Items.EMERALD),
+                    "Normal output was not updated to selection: " + mc().player.containerMenu.getSlot(0).getItem() + " " + view());
             capture("table-choice-scale2.png");
-            craft(ClickType.QUICK_MOVE);
         });
+        add("craft acknowledged workbench selection", () -> screenshotDone, () -> craft(ClickType.QUICK_MOVE));
         add("check network shift-click", () -> frames > 15 && screenshotDone, () -> command(2));
         add("open remainder fixture", () -> reply(2), () -> command(3));
         add("choose custom remainder", () -> ready(3, 2, CraftingScreen.class), () -> select("remainder_b"));
@@ -128,8 +136,8 @@ public final class ClientDriver {
         add("inventory alternative", () -> ready(5, 2, InventoryScreen.class), () -> select("conflict_b"));
         add("inventory acknowledged", ClientDriver::selected, () -> {
             capture("inventory-choice-scale2.png");
-            craft(ClickType.PICKUP);
         });
+        add("craft acknowledged inventory selection", () -> screenshotDone, () -> craft(ClickType.PICKUP));
         add("check inventory craft", () -> frames > 15 && screenshotDone, () -> command(6));
         add("open a single recipe", () -> reply(6), () -> command(7));
         add("single recipe has no chooser", () -> ready(7, 1, CraftingScreen.class), () -> {
@@ -318,15 +326,20 @@ public final class ClientDriver {
         mc().options.guiScale().set(scale);
         mc().resizeDisplay();
         checkLayout();
+        capture(screenshot);
+    }
+
+    private static void capture(String screenshot) {
         // Minecraft.execute may run inline on the render thread. Wait for two complete
-        // render events so the screenshot contains the resized framebuffer and GUI.
+        // render events, with intro toasts dismissed, before reading the framebuffer.
         require(queuedScreenshot == null, "Screenshot already queued");
+        if (mc().screen != null) mc().screen.setFocused(null);
         screenshotDone = false;
         queuedScreenshot = screenshot;
         captureAfterFrame = totalFrames + 2;
     }
 
-    private static void capture(String name) {
+    private static void captureNow(String name) {
         screenshotDone = false;
         Screenshot.grab(mc().gameDirectory, name, mc().getMainRenderTarget(), message -> {
             try {

@@ -35,10 +35,10 @@ public final class ClientRecipePicker {
 
     public static void accept(ChoicesPayload payload) {
         Minecraft mc = Minecraft.getInstance();
-        if (ModList.get().isLoaded("polymorph") || screen == null || widget == null || mc.player == null
+        if (ModList.get().isLoaded("polymorph") || screen == null || widget == null || mc.player == null || mc.screen != screen
                 || mc.player.containerMenu != screen.getMenu()
                 || payload.menuId() != screen.getMenu().containerId) return;
-        widget.accept(payload);
+        if (widget.accept(payload)) FastBenchClientBridge.apply(screen, payload);
     }
 
     /** Immutable diagnostic view, also useful to client integrations without exposing mutable stacks. */
@@ -109,6 +109,7 @@ public final class ClientRecipePicker {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void mousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getScreen() == screen && widget != null) widget.noteMouseInput();
         if (event.getScreen() == screen && widget != null
                 && widget.blocksResult(event.getMouseX(), event.getMouseY())) {
             if (event.getButton() >= 0 && event.getButton() < 8) suppressedMouseButtons |= 1 << event.getButton();
@@ -129,6 +130,7 @@ public final class ClientRecipePicker {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void keyboard(ScreenEvent.KeyPressed.Pre event) {
         if (event.getScreen() != screen || widget == null) return;
+        widget.noteKeyboardInput();
         if (widget.isFocused() && widget.keyPressed(event.getKeyCode(), event.getScanCode(), event.getModifiers())) {
             event.setCanceled(true);
             return;

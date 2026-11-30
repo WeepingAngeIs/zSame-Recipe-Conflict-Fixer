@@ -76,6 +76,8 @@ Logs and account/device identifiers are not copied into this repository.
 
 FastWorkbench 9.1.3 replaces both vanilla menus' `slotsChanged` methods, replaces their result slots, batches refreshes, and intercepts shift craft. Its result slot uses `ResultContainer.getRecipeUsed()` for the remainder. Compatibility therefore needs the real FastWorkbench path, not merely a test of an unmodified vanilla menu.
 
+Its result slot also ignores ordinary `Slot.set` calls. The client bridge applies an accepted server chooser snapshot directly to FastWorkbench's result container, including the selected recipe and its assembled output. Selection clicks never predict that result locally. Delayed FastWorkbench updates for a previously closed grid are suppressed while another supported chooser menu is active, because FastWorkbench's native recipe payload does not identify its menu.
+
 Primary source: [FastWorkbench 1.21 source](https://github.com/Shadows-of-Fire/FastWorkbench/tree/1.21/src/main/java/dev/shadowsoffire/fastbench), especially `MixinCraftingMenu`, `MixinInventoryMenu`, `CraftResultSlotExt` and `FastBenchUtil`. The branch's generated metadata identifies version 9.1.3 and requires Placebo 9.9.0 or later.
 
 Pinned optional hosted fixtures are available from their publishers' version pages:
