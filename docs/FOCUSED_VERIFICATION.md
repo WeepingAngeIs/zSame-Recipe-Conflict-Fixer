@@ -150,3 +150,24 @@ nineteen original captures with their actual gameplay run/commit and produces an
 explicitly headless audit result. This avoids rerunning passed native scenarios.
 The source run remains correctly labelled as an overall failure; a successful
 follow-up audit is not described as a new in-game execution.
+
+## Packaged compact-overflow evidence gap
+
+The next focused case preserves the same beta.1 production JAR and approved
+dependency pins. It runs only a normal placed workbench at 640x480, GUI scale 2,
+with the eighteen ordinary-item overflow recipes already present in the original
+approved fixture. Their original JSON bytes are pinned and reused unchanged;
+they are synthetic fixture recipes, not additional live-pack coverage.
+
+Native XTest mouse clicks move one shell from inventory to the crafting grid,
+page through the selector, select the eighteenth output, take the normal result,
+and deposit that output. Both real processes hash their loaded candidate JAR.
+The dedicated server checks the candidate set, acknowledged selected result,
+one-input consumption and exactly one delivered output. Original captures show
+the compact selected row and actual crafted cursor stack with the surrounding
+world visible. The current run and JSON results establish the actual outcome.
+
+The prior nineteen captures and their original run/commit scopes are retained in
+one named evidence artifact. The old full matrix, normal-size interaction,
+reconnect and restart cases are not rerun. Production classes, vanilla screens,
+Jail/Storage safeguards and installed environments remain unchanged.

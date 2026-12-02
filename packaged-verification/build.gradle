@@ -16,13 +16,14 @@ neoForge {
         probeClient {
             client()
             gameDirectory = file('run/client')
-            programArguments.addAll '--width', '1280', '--height', '720', '--username', 'RecipeQA'
+            programArguments.addAll '--width', providers.gradleProperty('probeWidth').getOrElse('1280'),
+                    '--height', providers.gradleProperty('probeHeight').getOrElse('720'), '--username', 'RecipeQA'
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
             jvmArgument '-Xmx2G'
             systemProperty 'samerecipe.focusedProbe', 'true'
-            systemProperty 'samerecipe.probeCase', 'restart'
+            systemProperty 'samerecipe.probeCase', providers.gradleProperty('probeCase').getOrElse('restart')
             systemProperty 'samerecipe.probePhase', providers.gradleProperty('probePhase').getOrElse('before')
         }
     }
@@ -33,3 +34,13 @@ dependencies {
     compileOnly files('inputs/candidate.jar', 'inputs/emi.jar')
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Reuse only the eighteen already approved ordinary-item overflow recipes.
+// Production samerecipe classes remain exclusively in the original candidate JAR.
+if (providers.gradleProperty('probeCase').getOrElse('restart') == 'compact-overflow') {
+    tasks.named('processResources') {
+        from('../src/gametest/resources') {
+            include 'data/samerecipe_test/recipe/many_*.json'
+        }
+    }
+}

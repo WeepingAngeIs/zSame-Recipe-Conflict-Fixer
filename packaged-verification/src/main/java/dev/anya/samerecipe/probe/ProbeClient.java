@@ -25,6 +25,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -43,6 +44,7 @@ public final class ProbeClient {
     private static final List<Step> STEPS = new ArrayList<>();
     private static final List<String> CHECKS = new ArrayList<>();
     private static final List<Map<String, Object>> CAPTURES = new ArrayList<>();
+    private static final List<Map<String, Object>> NATIVE_CLICKS = new ArrayList<>();
     private static final Map<Integer, ProbeMod.Reply> REPLIES = new LinkedHashMap<>();
     private static int index, frames;
     private static long started, totalFrames, captureAfter;
@@ -90,6 +92,7 @@ public final class ProbeClient {
     }
 
     private static void sequence() {
+        if (CompactProbe.enabled()) { compactSequence(); return; }
         if (RestartProbe.enabled()) { restartSequence(); return; }
         boolean reconnectOnly = Boolean.getBoolean("samerecipe.probeReconnectOnly");
         add("connect exact packaged candidate", () -> mc().getOverlay() == null && mc().screen != null, () -> {
@@ -166,6 +169,80 @@ public final class ProbeClient {
         add("server verifies post-reconnect craft", () -> frames > 15, () -> command(9));
         add("save server evidence", () -> reply(9), () -> command(10));
         add("save client evidence", () -> reply(10) && screenshotDone, () -> finish(true, null));
+    }
+
+    private static void compactSequence() {
+        add("connect exact packaged beta.1 at compact size", () -> mc().getOverlay() == null && mc().screen != null, () -> {
+            ProbeMod.provenance();
+            require(ModList.get().isLoaded("jei") && ModList.get().isLoaded("emi"), "Approved viewers must load");
+            require(mc().getWindow().getWidth() == 640 && mc().getWindow().getHeight() == 480
+                    && mc().getWindow().getGuiScale() == 2, "Expected 640x480 framebuffer and GUI scale 2");
+            connect();
+        });
+        add("prepare native workbench with approved ordinary input", () -> mc().player != null && frames > 10, () -> command(40));
+        add("native pickup of one shell from inventory", () -> readyEmpty(40), () -> clickSlot(10));
+        add("native deposit into first crafting cell", () -> frames > 5
+                && mc().player.containerMenu.getCarried().is(Items.NAUTILUS_SHELL), () -> clickSlot(1));
+        add("server verifies eighteen unchanged approved recipes", ProbeClient::readyOverflow, () -> command(41));
+        add("expand native compact overflow row", () -> reply(41) && readyOverflow(), () -> {
+            if (!view().expanded()) click(ClientRecipePicker.layout().orElseThrow().trigger());
+        });
+        // The manager's default can start on any page. Reach the first page only through native arrows.
+        for (int i = 0; i < 15; i++) {
+            final int step = i + 1;
+            add("native previous page if needed " + step, () -> readyOverflow() && view().expanded(), () -> {
+                if (view().firstVisible() > 0) click(ClientRecipePicker.layout().orElseThrow().previous());
+            });
+        }
+        add("native first-page choice", () -> readyOverflow() && view().firstVisible() == 0, () -> {
+            require(view().choices().getFirst().equals(CompactProbe.FIRST), "Unexpected first fixture choice");
+            click(ClientRecipePicker.layout().orElseThrow().slots().getFirst());
+        });
+        for (int i = 0; i < 15; i++) {
+            final int expectedFirst = i;
+            add("native next page from offset " + i, () -> readyOverflow()
+                    && view().selectedId().equals(CompactProbe.FIRST) && view().firstVisible() == expectedFirst,
+                    () -> click(ClientRecipePicker.layout().orElseThrow().next()));
+        }
+        add("native click on originally off-screen eighteenth choice", () -> readyOverflow() && view().firstVisible() == 15, () -> {
+            var layout = ClientRecipePicker.layout().orElseThrow();
+            require(layout.capacity() == 3 && view().choices().get(17).equals(CompactProbe.LAST), "Unexpected compact overflow capacity/order");
+            click(layout.slots().get(2));
+        });
+        add("server verifies compact selection", () -> readyOverflow() && view().selectedId().equals(CompactProbe.LAST), () -> command(42));
+        add("capture acknowledged compact overflow with world visible", () -> reply(42) && readyOverflow(), () -> {
+            require(mc().screen.getClass() == CraftingScreen.class, "Must be normal CraftingScreen, not a substitute");
+            var result = mc().player.containerMenu.getSlot(0).getItem();
+            require(result.is(Items.PRISMARINE_CRYSTALS) && result.getCount() == 1, "Client result differs from server-selected output");
+            checkLayout();
+            var layout = ClientRecipePicker.layout().orElseThrow();
+            require(layout.panel().width() == 76 && layout.panel().height() == 24, "Overflow row expanded beyond compact bounds");
+            CHECKS.add("Native previous/next arrow clicks and first/last choices at 640x480 GUI 2; eighteen candidates, three visible");
+            CHECKS.add("Server acknowledged eighteenth choice; ordinary crafting result matches one prismarine crystal");
+            move(12, 12); capture("08-packaged-compact-overflow-selected.png");
+        });
+        add("native normal-result click in compact crafting", () -> screenshotDone, ProbeClient::clickResult);
+        add("server verifies exact compact craft", () -> frames > 15, () -> command(43));
+        add("capture exact crafted cursor output", () -> reply(43) && frames > 5, () -> {
+            var carried = mc().player.containerMenu.getCarried();
+            require(carried.is(Items.PRISMARINE_CRYSTALS) && carried.getCount() == 1, "Client crafted cursor output differs");
+            require(ClientRecipePicker.view().map(v -> !v.visible()).orElse(true), "Chooser remains visible after input consumption");
+            move(20, 150); capture("09-packaged-compact-overflow-crafted.png");
+        });
+        add("native deposit of crafted output into inventory", () -> screenshotDone, () -> clickSlot(10));
+        add("server verifies output deposited exactly once", () -> frames > 15, () -> command(44));
+        add("finish only the packaged compact-overflow case", () -> reply(44), () -> finish(true, null));
+    }
+
+    private static boolean readyOverflow() {
+        return mc().screen != null && mc().screen.getClass() == CraftingScreen.class && frames > 5
+                && ClientRecipePicker.view().filter(v -> v.choices().size() == 18 && v.visible() && !v.pending() && !v.stale()).isPresent();
+    }
+
+    private static void clickSlot(int index) {
+        var screen = (AbstractContainerScreen<?>) mc().screen;
+        var slot = screen.getMenu().getSlot(index);
+        nativeClick(screen.getGuiLeft() + slot.x + 8, screen.getGuiTop() + slot.y + 8);
     }
 
     private static void restartSequence() {
@@ -290,6 +367,8 @@ public final class ProbeClient {
     }
     private static void click(PickerLayout.Rect r) { nativeClick(r.centerX(), r.centerY()); }
     private static void nativeClick(int x, int y) {
+        NATIVE_CLICKS.add(Map.of("step", STEPS.get(index).name(), "guiX", x, "guiY", y,
+                "frame", totalFrames, "screen", mc().screen.getClass().getName()));
         move(x, y); x11("click", "1");
     }
     private static void move(int x, int y) {
@@ -320,7 +399,8 @@ public final class ProbeClient {
                         "Chooser overlaps native slot " + slot.index);
             }
         }
-        CHECKS.add("Archived EMI layout: picker bounds clear of inventory slots and EMI item hit targets at 1280x720, GUI 2");
+        CHECKS.add("Archived EMI layout: picker bounds clear of inventory slots and EMI item hit targets at "
+                + mc().getWindow().getWidth() + "x" + mc().getWindow().getHeight() + ", GUI " + mc().getWindow().getGuiScale());
     }
     private static void capture(String name) {
         require(queuedCapture == null, "Capture already pending");
@@ -333,6 +413,9 @@ public final class ProbeClient {
                 var data = new LinkedHashMap<String, Object>();
                 data.put("file", name); data.put("scenario", STEPS.get(Math.max(0, index - 1)).name());
                 data.put("candidateJarSha256", ProbeMod.JAR_SHA);
+                data.put("framebufferWidth", mc().getWindow().getWidth());
+                data.put("framebufferHeight", mc().getWindow().getHeight());
+                data.put("guiScale", mc().getWindow().getGuiScale());
                 data.put("screen", mc().screen == null ? "none" : mc().screen.getClass().getName());
                 data.put("picker", ClientRecipePicker.view().map(Object::toString).orElse("none"));
                 CAPTURES.add(data); screenshotDone = true;
@@ -351,6 +434,7 @@ public final class ProbeClient {
             report.put("phase", RestartProbe.phase());
             report.put("nativeInput", "xdotool XTest -> Xvfb -> GLFW -> Minecraft/EMI screen handlers");
             report.put("checks", List.copyOf(CHECKS)); report.put("screenshots", List.copyOf(CAPTURES));
+            report.put("nativeClicks", List.copyOf(NATIVE_CLICKS));
             report.put("lastStep", index < STEPS.size() ? STEPS.get(index).name() : "complete");
             if (failure != null) report.put("failure", failure.toString());
             String reportName = RestartProbe.enabled() ? "client-results-" + RestartProbe.phase() + ".json" : "client-results.json";

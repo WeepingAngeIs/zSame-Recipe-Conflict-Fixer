@@ -1,4 +1,4 @@
-name: Focused packaged crafting evidence audit
+name: Focused packaged compact overflow verification
 on:
   push:
     branches: ['codex/menu-scoped-chooser']
@@ -20,18 +20,45 @@ concurrency:
 jobs:
   focused:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      LIBGL_ALWAYS_SOFTWARE: 'true'
+      ALSOFT_DRIVERS: 'null'
     steps:
       - uses: actions/checkout@v4
-      - name: Reuse completed restart gameplay and all nineteen original captures
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare native input utility on disposable hosted runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xdotool
+      - name: Reuse exact successful beta.1 candidate
         uses: actions/download-artifact@v4
         with:
-          name: samerecipe-focused-evidence-132cb5e2cacc7bb47caa41bec071517b58251816
-          run-id: 46934649748
+          name: samerecipe-test-jar-a6253107c507151b25e42be0626caee0692a0695
+          run-id: 46515033047
           github-token: ${{ github.token }}
-          path: completed-restart
-      - name: Validate corrected shutdown evidence without rerunning Minecraft
-        run: python3 scripts/focused_restart_audit.py
+          path: incoming-candidate
+      - name: Reuse all nineteen original captures and completed results
+        uses: actions/download-artifact@v4
+        with:
+          name: samerecipe-focused-evidence-ee66cafd52ae2d7e89e1b2db462e5788b217e8b2
+          run-id: 46935013439
+          github-token: ${{ github.token }}
+          path: incoming-previous
+      - name: Validate unchanged approved ordinary recipes and exact runtime inputs
+        run: python3 scripts/focused_compact_prepare.py
+      - name: Compile only disposable compact probe
+        run: ./gradlew --no-daemon -p packaged-verification -PprobeCase=compact-overflow compileJava
+      - name: Native compact overflow selection and exact normal craft
+        run: bash scripts/focused_compact.sh
+      - name: Consolidate new originals with existing evidence without reruns
+        if: always()
+        run: python3 scripts/focused_compact_collect.py
       - name: Upload one named original-evidence artifact
         if: always()
         uses: actions/upload-artifact@v4

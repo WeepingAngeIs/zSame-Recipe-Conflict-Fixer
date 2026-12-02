@@ -1,0 +1,194 @@
+{
+  "sourceCommit": "a6253107c507151b25e42be0626caee0692a0695",
+  "sourceRun": 46515033047,
+  "scope": "Eighteen unchanged ordinary vanilla-item synthetic overflow recipes from the existing approved disposable fixture; not live pack recipes",
+  "ingredient": "minecraft:nautilus_shell",
+  "screen": "net.minecraft.client.gui.screens.inventory.CraftingScreen",
+  "framebuffer": [
+    640,
+    480
+  ],
+  "guiScale": 2,
+  "recipes": [
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_00.json",
+      "recipeId": "samerecipe_test:many_00",
+      "bytes": 207,
+      "sha256": "30b72c67681040449034039124e7109e70048a7cec5443154cde4d2f57d6be20",
+      "result": {
+        "id": "minecraft:apple",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_01.json",
+      "recipeId": "samerecipe_test:many_01",
+      "bytes": 208,
+      "sha256": "89a03640d32be710eb6516c70a5f6f6faffbe3f42449bc2a3d6e78ac486f57b2",
+      "result": {
+        "id": "minecraft:carrot",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_02.json",
+      "recipeId": "samerecipe_test:many_02",
+      "bytes": 208,
+      "sha256": "14fc4fa90972e395e872ce610695a6beb1d65867c6e2d26fe7089b278acfffe2",
+      "result": {
+        "id": "minecraft:potato",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_03.json",
+      "recipeId": "samerecipe_test:many_03",
+      "bytes": 210,
+      "sha256": "ba1975197b4d48fc7e6994e144508f709d900f3ce98dfae4c2949a6b135eb864",
+      "result": {
+        "id": "minecraft:beetroot",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_04.json",
+      "recipeId": "samerecipe_test:many_04",
+      "bytes": 207,
+      "sha256": "38641495b6689e517606c8c86d98c72b7451de6735d09f37e39b4b3cfb0d9eb9",
+      "result": {
+        "id": "minecraft:wheat",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_05.json",
+      "recipeId": "samerecipe_test:many_05",
+      "bytes": 207,
+      "sha256": "6bd0253e32167f3f831899b5d1858dcc95e2826262a5cdc12dd4c423236a7ca5",
+      "result": {
+        "id": "minecraft:sugar",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_06.json",
+      "recipeId": "samerecipe_test:many_06",
+      "bytes": 207,
+      "sha256": "82b6c59c28cb8a4f63af9fff6a006e7606dc6f51b019e32d5a41cb23786ff0c1",
+      "result": {
+        "id": "minecraft:paper",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_07.json",
+      "recipeId": "samerecipe_test:many_07",
+      "bytes": 207,
+      "sha256": "4cd44e4cd347ecb34bc5c1a8656be398a684a1dd393bcff4726f79f3042639e4",
+      "result": {
+        "id": "minecraft:stick",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_08.json",
+      "recipeId": "samerecipe_test:many_08",
+      "bytes": 206,
+      "sha256": "76207c9afad537c042a551d9507edab648758a8e5449de3418227b6bc2f26bc7",
+      "result": {
+        "id": "minecraft:coal",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_09.json",
+      "recipeId": "samerecipe_test:many_09",
+      "bytes": 213,
+      "sha256": "51dc925641731ddd51f8407a42cb795c415a0dd4b4bf9cbc78c4d89a88cd00ac",
+      "result": {
+        "id": "minecraft:iron_nugget",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_10.json",
+      "recipeId": "samerecipe_test:many_10",
+      "bytes": 213,
+      "sha256": "512f29f21bbc64f938c8ec7156d2bbdb95e3b21473648ad137d9d339dea9a89c",
+      "result": {
+        "id": "minecraft:gold_nugget",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_11.json",
+      "recipeId": "samerecipe_test:many_11",
+      "bytes": 214,
+      "sha256": "86fcb29131525ae34fce977a78347ceafdf992f997114807b16a2e4c56945f49",
+      "result": {
+        "id": "minecraft:copper_ingot",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_12.json",
+      "recipeId": "samerecipe_test:many_12",
+      "bytes": 216,
+      "sha256": "6e5beaa28cdf824887a2139be8e42a9f607ecc461cf5f0860d0b7aa78877a4a5",
+      "result": {
+        "id": "minecraft:amethyst_shard",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_13.json",
+      "recipeId": "samerecipe_test:many_13",
+      "bytes": 208,
+      "sha256": "b308ee8fe7f4952f0b1dc163d79d10bd9a26f9af5fd476f591a88444feea43ec",
+      "result": {
+        "id": "minecraft:quartz",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_14.json",
+      "recipeId": "samerecipe_test:many_14",
+      "bytes": 207,
+      "sha256": "31160b959b82fa1b540745c717946fd6c103103cd0b498ad2a5aaf2494e09426",
+      "result": {
+        "id": "minecraft:flint",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_15.json",
+      "recipeId": "samerecipe_test:many_15",
+      "bytes": 207,
+      "sha256": "37b9275bbd331ce4e513214086d1629bec4ab1e827b95b8f3cf2a544d832d1b6",
+      "result": {
+        "id": "minecraft:brick",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_16.json",
+      "recipeId": "samerecipe_test:many_16",
+      "bytes": 210,
+      "sha256": "8b89b8a46b03fd8a789cd68bde64d0b691ef689a420e882e636ab3415a524150",
+      "result": {
+        "id": "minecraft:snowball",
+        "count": 1
+      }
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/many_17.json",
+      "recipeId": "samerecipe_test:many_17",
+      "bytes": 221,
+      "sha256": "801f287559a936b9da26ca15eec862e09fd7c3271d1e3dbd220c89ff8cc2aa0c",
+      "result": {
+        "id": "minecraft:prismarine_crystals",
+        "count": 1
+      }
+    }
+  ]
+}

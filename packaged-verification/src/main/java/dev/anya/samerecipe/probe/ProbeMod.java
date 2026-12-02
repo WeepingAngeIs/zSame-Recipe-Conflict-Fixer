@@ -50,6 +50,7 @@ public final class ProbeMod {
     public ProbeMod(IEventBus bus) {
         bus.addListener(ProbeMod::register);
         NeoForge.EVENT_BUS.addListener(RestartProbe::tick);
+        NeoForge.EVENT_BUS.addListener(CompactProbe::tick);
     }
 
     private static void register(RegisterPayloadHandlersEvent event) {
@@ -154,7 +155,10 @@ public final class ProbeMod {
                             "Unexpected pre-disconnect accounting: " + before);
                     OBSERVATIONS.put("beforeDisconnect", before);
                 }
-                default -> RestartProbe.execute(p, action);
+                default -> {
+                    if (CompactProbe.enabled()) CompactProbe.execute(p, action);
+                    else RestartProbe.execute(p, action);
+                }
             }
             PacketDistributor.sendToPlayer(p, new Reply(action, true, "ok"));
         } catch (Throwable t) {
