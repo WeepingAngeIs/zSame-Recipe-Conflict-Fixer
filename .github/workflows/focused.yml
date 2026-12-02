@@ -59,6 +59,13 @@ jobs:
           run-id: 46834080714
           github-token: ${{ github.token }}
           path: incoming-attempts/46834080714
+      - name: Reuse completed real recipe checks and three original captures
+        uses: actions/download-artifact@v4
+        with:
+          name: samerecipe-focused-evidence-84fc59fc2f1241a223954ffa1907ed8dad11eb13
+          run-id: 46834589675
+          github-token: ${{ github.token }}
+          path: incoming-attempts/46834589675
       - name: Compile disposable probe only
         run: ./gradlew --no-daemon -p packaged-verification compileJava
       - name: Real packaged client-server viewer and reconnect interaction

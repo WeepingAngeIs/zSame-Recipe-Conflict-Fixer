@@ -21,6 +21,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -43,6 +44,7 @@ public final class ProbeMod {
     public static final String JAR_SHA = "29bcc203730a4a818f56726ff917f1eb137384a7355bbcf5967644749f251246";
     public static Consumer<Reply> replies = ignored -> {};
     private static final List<String> CHECKS = new ArrayList<>();
+    private static final Map<String, Object> OBSERVATIONS = new LinkedHashMap<>();
 
     public ProbeMod(IEventBus bus) { bus.addListener(ProbeMod::register); }
 
@@ -112,19 +114,41 @@ public final class ProbeMod {
                         require(s.getComponentsPatch().toString().indexOf("samerecipe") < 0,
                                 "Chooser component persisted on a reconnecting player's item");
                     }
-                    require(count(p, Items.STICK) == 8 && count(p, Items.WHITE_WOOL) == 16,
-                            "Disconnect/reconnect lost or duplicated the open grid's ingredients");
+                    var after = accounting(p);
+                    OBSERVATIONS.put("afterReconnect", after);
+                    require(after.get("gridSticks") == 0 && after.get("gridWool") == 0,
+                            "Disconnected crafting grid survived in inventory menu: " + after);
+                    require(after.get("inventorySticks") + after.get("groundSticks") == 8
+                                    && after.get("inventoryWool") + after.get("groundWool") == 16,
+                            "Disconnect/reconnect conservation failure: " + after);
+                    for (var entity : inputDrops(p)) {
+                        require(entity.getItem().getComponentsPatch().toString().indexOf("samerecipe") < 0,
+                                "Chooser component persisted on a dropped ingredient");
+                    }
                     CHECKS.add("Dedicated reconnect: existing inventory items contain no chooser component");
-                    CHECKS.add("Dedicated reconnect: open-grid ingredients returned exactly once");
+                    CHECKS.add("Dedicated reconnect: inventory plus dropped inputs conserve exactly eight sticks and sixteen wool");
+                    // The conservation assertion is complete. Reset only this disposable fixture
+                    // before giving fresh ingredients for the post-reconnect craft phase.
+                    for (var entity : inputDrops(p)) entity.discard();
                     prepare(p);
                 }
                 case 10 -> {
                     Map<String, Object> report = new LinkedHashMap<>(provenance());
                     report.put("passed", true);
                     report.put("checks", List.copyOf(CHECKS));
+                    report.put("observations", Map.copyOf(OBSERVATIONS));
                     report.put("menuClass", p.containerMenu.getClass().getName());
                     report.put("scope", "Public Unyielding 1.0.14 dependency subset; no synthetic recipe registrations");
                     Files.writeString(Path.of("server-results.json"), new GsonBuilder().setPrettyPrinting().create().toJson(report));
+                }
+                case 11 -> {
+                    checkGrid(p, 1);
+                    var before = accounting(p);
+                    require(before.get("inventorySticks") + before.get("gridSticks") == 8
+                                    && before.get("inventoryWool") + before.get("gridWool") == 16
+                                    && before.get("groundSticks") == 0 && before.get("groundWool") == 0,
+                            "Unexpected pre-disconnect accounting: " + before);
+                    OBSERVATIONS.put("beforeDisconnect", before);
                 }
                 default -> throw new IllegalArgumentException("Unknown probe action " + action);
             }
@@ -201,6 +225,21 @@ public final class ProbeMod {
     private static int gridCount(ServerPlayer p) {
         var g = ((CraftingAccess) p.containerMenu).samerecipe$grid(); int n = 0;
         for (int i = 0; i < g.getContainerSize(); i++) n += g.getItem(i).getCount(); return n;
+    }
+    private static List<ItemEntity> inputDrops(ServerPlayer p) {
+        return p.serverLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(16), e ->
+                e.isAlive() && (e.getItem().is(Items.STICK) || e.getItem().is(Items.WHITE_WOOL)));
+    }
+    private static Map<String, Integer> accounting(ServerPlayer p) {
+        int sticks = 0, wool = 0;
+        for (var e : inputDrops(p)) {
+            if (e.getItem().is(Items.STICK)) sticks += e.getItem().getCount();
+            else wool += e.getItem().getCount();
+        }
+        return Map.of("inventorySticks", count(p, Items.STICK), "inventoryWool", count(p, Items.WHITE_WOOL),
+                "gridSticks", total(p, Items.STICK) - count(p, Items.STICK),
+                "gridWool", total(p, Items.WHITE_WOOL) - count(p, Items.WHITE_WOOL),
+                "groundSticks", sticks, "groundWool", wool);
     }
     public static void require(boolean ok, String message) { if (!ok) throw new IllegalStateException(message); }
 

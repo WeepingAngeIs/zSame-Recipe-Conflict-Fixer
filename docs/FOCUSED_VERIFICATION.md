@@ -72,3 +72,24 @@ it is not included in this focused vanilla-menu runtime. No installed mod is
 removed, and Polymorph removability is not certified. No private pack artwork,
 player saves, credentials, live/TEST installation, default-branch merge, staging,
 release, paid runner, or local game/build execution is part of this workflow.
+
+## Focused continuation results and boundaries
+
+Run [46834080714](https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834080714)
+compiled and loaded the exact public dependencies, then stopped before interaction
+because Minecraft forced AWT headless mode. It has no new screenshot.
+The disposable input driver was corrected to use xdotool/XTest.
+
+Run [46834589675](https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834589675)
+reached successful server acknowledgements for normal EMI fill, selected normal
+craft, maximum EMI fill and exact 12-output shift craft, and captured the first
+three real-recipe PNGs. The overall run failed later at its inventory-only
+reconnect accounting assertion. Its captures prove their recorded scenarios,
+not successful reconnect. The exact candidate JAR was unchanged.
+
+The continuation runs reconnect only. It checks ingredients in inventory plus
+nearby dropped item entities, records both pre-disconnect and post-reconnect counts,
+then resets only the disposable fixture before testing viewer refill, stale-session
+rejection and a fresh selected craft. It reuses those three original captures and
+all twelve older captures. Its actual outcome is in the current run and JSON
+reports; none of these test-harness changes changes production behavior.

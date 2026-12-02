@@ -60,10 +60,16 @@ report = {
     "newEvidence": {"source": "Actual Minecraft framebuffer on free GitHub-hosted Ubuntu under Xvfb",
         "screenshots": [str(p.relative_to(out)) for p in sorted((out / "current/screenshots").glob("*.png"))],
         "headlessChecksHaveScreenshots": False},
-    "earlierAttempt": {"run": "https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834080714",
+    "initialAttempt": {"run": "https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834080714",
         "commit": "0426572a59a2b4a9e94fd9e0c059999e5eacc70a",
         "result": "Probe input driver stopped before interaction: Minecraft forced Java AWT headless mode",
         "screenshots": [], "candidateChanged": False},
+    "reusedRecipeInteraction": {"run": "https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834589675",
+        "commit": "84fc59fc2f1241a223954ffa1907ed8dad11eb13", "overallRunConclusion": "failure",
+        "completedChecks": "Native normal/Shift EMI fill, both chooser outputs, exact normal and shift craft; acknowledged by server before reconnect",
+        "stoppedAt": "Inventory-only reconnect assertion; continuation measures inventory plus ground item conservation",
+        "originalScreenshots": ["01-emi-original-curtain-recipe.png", "02-real-conflict-four-curtains.png", "03-emi-shift-fill-three-curtain-selection.png"],
+        "rerunCompletedRecipeScenarios": False},
     "files": files,
 }
 (out / "EVIDENCE-INDEX.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -74,14 +80,18 @@ SHA-256: `{pins['candidate']['sha256']}`. Both running processes independently v
 
 Focused probe commit: `{os.environ['GITHUB_SHA']}`. Run: {run_url}
 
-## New visual scenarios
+## Original visual scenarios and their actual runs
+
+From run 46834589675, probe commit `84fc59fc2f1241a223954ffa1907ed8dad11eb13`, in `earlier-attempts/46834589675/current/screenshots/`:
 
 1. `01-emi-original-curtain-recipe.png`: real Let’s Do Furniture recipe displayed by EMI with JEI loaded.
 2. `02-real-conflict-four-curtains.png`: original two-mod conflict, four-curtain selection and tooltip.
 3. `03-emi-shift-fill-three-curtain-selection.png`: real EMI Shift+fill, four ingredient batches, three-curtain choice before shift craft.
+From the current reconnect-only run and commit identified above, in `current/screenshots/`:
+
 4. `04-dedicated-reconnect-real-choice.png`: same dedicated client after reconnect, viewer fill and acknowledged fresh-session selection.
 
-Only files actually captured appear in `current/screenshots/`; a missing image means the sequence did not reach that scenario.
+The current job runs only the unfinished reconnect checks. The first three real-recipe captures/checks and the older twelve visual scenarios are reused without reruns. The source run for the first three images stopped later at an inventory-only reconnect assertion, so those captures are not evidence that its reconnect passed. Its logs/results are preserved. The continuation checks inventory plus dropped ingredients before resetting the disposable fixture for the post-reconnect craft.
 See `current/client/client-results.json` and `current/server/server-results.json` for pass/fail and observed checks.
 Native input uses xdotool/XTest → Xvfb → GLFW → Minecraft/EMI. EMI's API opens the original recipe page; its actual plus button receives native clicks.
 

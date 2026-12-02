@@ -22,6 +22,7 @@ neoForge {
             logLevel = org.slf4j.event.Level.INFO
             jvmArgument '-Xmx2G'
             systemProperty 'samerecipe.focusedProbe', 'true'
+            systemProperty 'samerecipe.probeReconnectOnly', 'true'
         }
     }
 }

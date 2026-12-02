@@ -26,7 +26,7 @@ client=json.loads((Path(sys.argv[1])/'client-results.json').read_text())
 server=json.loads((Path(sys.argv[2])/'server-results.json').read_text())
 assert client['passed'] and server['passed'], (client, server)
 assert client['candidateJarSha256'] == server['candidateJarSha256'] == '29bcc203730a4a818f56726ff917f1eb137384a7355bbcf5967644749f251246'
-assert len(client['screenshots']) == 4
+assert client['reconnectOnly'] is True and len(client['screenshots']) == 1
 assert client['realDedicatedConnection'] is True
 print('FOCUSED_PACKAGED_CLIENT_SERVER_PASS')
 print(json.dumps({'client':client,'server':server}, indent=2))

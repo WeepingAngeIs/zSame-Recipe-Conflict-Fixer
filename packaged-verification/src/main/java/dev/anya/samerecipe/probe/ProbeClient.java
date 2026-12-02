@@ -89,11 +89,13 @@ public final class ProbeClient {
     }
 
     private static void sequence() {
+        boolean reconnectOnly = Boolean.getBoolean("samerecipe.probeReconnectOnly");
         add("connect exact packaged candidate", () -> mc().getOverlay() == null && mc().screen != null, () -> {
             ProbeMod.provenance();
             require(ModList.get().isLoaded("jei") && ModList.get().isLoaded("emi"), "Both exact viewers must load");
             connect();
         });
+        if (!reconnectOnly) {
         add("prepare real workbench and inventory", () -> mc().player != null, () -> command(1));
         add("open original Let’s Do recipe in EMI", () -> readyEmpty(1) && indexed(), () -> show(ProbeMod.LETS_DO));
         add("capture actual recipe viewer", () -> recipeScreen() && frames > 15, () -> capture("01-emi-original-curtain-recipe.png"));
@@ -124,12 +126,14 @@ public final class ProbeClient {
         add("native shift craft", () -> frames > 3, ProbeClient::clickResult);
         add("release craft Shift", () -> frames > 3, () -> x11("keyup", "Shift_L"));
         add("server verifies exact twelve outputs", () -> frames > 15, () -> command(6));
-        add("prepare active selection before reconnect", () -> reply(6), () -> command(7));
+        }
+        add("prepare active selection before reconnect", () -> reconnectOnly ? mc().player != null && frames > 10 : reply(6), () -> command(7));
         add("viewer recipe before reconnect", () -> readyEmpty(7) && indexed(), () -> show(ProbeMod.LETS_DO));
         add("viewer fill before reconnect", () -> recipeScreen() && frames > 12, ProbeClient::clickFill);
         add("expand before reconnect", ProbeClient::readyChoices, ProbeClient::expand);
         add("select before reconnect", ProbeClient::expanded, () -> choose(ProbeMod.LETS_DO));
-        add("disconnect with active server selection", () -> selected(ProbeMod.LETS_DO), () -> {
+        add("record ingredients before disconnect", () -> selected(ProbeMod.LETS_DO), () -> command(11));
+        add("disconnect with active server selection", () -> reply(11), () -> {
             oldView = view(); expectedDisconnect = true;
             mc().getConnection().getConnection().disconnect(Component.literal("Disposable focused reconnect verification"));
         });
@@ -153,7 +157,7 @@ public final class ProbeClient {
         add("post-reconnect select other option", ProbeClient::expanded, () -> choose(ProbeMod.ANOTHER));
         add("post-reconnect choose four curtains", () -> selected(ProbeMod.ANOTHER), () -> choose(ProbeMod.LETS_DO));
         add("capture original post-reconnect gameplay", () -> selected(ProbeMod.LETS_DO), () -> {
-            output(ProbeMod.LETS_DO, 4); checkLayout(); hoverChoice(ProbeMod.LETS_DO);
+            output(ProbeMod.LETS_DO, 4); checkLayout(); move(20, 150);
             capture("04-dedicated-reconnect-real-choice.png");
         });
         add("native pickup after reconnect", () -> screenshotDone, ProbeClient::clickResult);
@@ -287,6 +291,7 @@ public final class ProbeClient {
             x11("keyup", "Shift_L");
             var report = new LinkedHashMap<String, Object>(ProbeMod.provenance());
             report.put("passed", passed); report.put("realDedicatedConnection", true);
+            report.put("reconnectOnly", Boolean.getBoolean("samerecipe.probeReconnectOnly"));
             report.put("nativeInput", "xdotool XTest -> Xvfb -> GLFW -> Minecraft/EMI screen handlers");
             report.put("checks", List.copyOf(CHECKS)); report.put("screenshots", List.copyOf(CAPTURES));
             report.put("lastStep", index < STEPS.size() ? STEPS.get(index).name() : "complete");
