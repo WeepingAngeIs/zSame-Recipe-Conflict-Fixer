@@ -39,6 +39,14 @@ for p in previous.rglob("*"):
 previous_pngs = list((out / "previous-green").rglob("*.png"))
 assert len(previous_pngs) == 12, "The exact twelve previous captures must be reused"
 
+for attempt in (root / "incoming-attempts").glob("*"):
+    if not attempt.is_dir(): continue
+    for p in (attempt / "current").rglob("*"):
+        if p.is_file() and p.suffix.lower() in (".json", ".log", ".png", ".css"):
+            copy(p, out / "earlier-attempts" / attempt.name / "current" / p.relative_to(attempt / "current"))
+    for name in ("EVIDENCE-INDEX.json", "EVIDENCE-INDEX.md"):
+        if (attempt / name).is_file(): copy(attempt / name, out / "earlier-attempts" / attempt.name / name)
+
 run_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
 files = [{"path": str(p.relative_to(out)), "bytes": p.stat().st_size,
           "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(out.rglob("*")) if p.is_file()]
@@ -52,6 +60,10 @@ report = {
     "newEvidence": {"source": "Actual Minecraft framebuffer on free GitHub-hosted Ubuntu under Xvfb",
         "screenshots": [str(p.relative_to(out)) for p in sorted((out / "current/screenshots").glob("*.png"))],
         "headlessChecksHaveScreenshots": False},
+    "earlierAttempt": {"run": "https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834080714",
+        "commit": "0426572a59a2b4a9e94fd9e0c059999e5eacc70a",
+        "result": "Probe input driver stopped before interaction: Minecraft forced Java AWT headless mode",
+        "screenshots": [], "candidateChanged": False},
     "files": files,
 }
 (out / "EVIDENCE-INDEX.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -71,7 +83,7 @@ Focused probe commit: `{os.environ['GITHUB_SHA']}`. Run: {run_url}
 
 Only files actually captured appear in `current/screenshots/`; a missing image means the sequence did not reach that scenario.
 See `current/client/client-results.json` and `current/server/server-results.json` for pass/fail and observed checks.
-Native input uses Robot → Xvfb → GLFW → Minecraft/EMI. EMI's API opens the original recipe page; its actual plus button receives native clicks.
+Native input uses xdotool/XTest → Xvfb → GLFW → Minecraft/EMI. EMI's API opens the original recipe page; its actual plus button receives native clicks.
 
 ## Reused original evidence
 

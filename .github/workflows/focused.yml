@@ -32,6 +32,10 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Install native input utility on disposable hosted runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xdotool
       - name: Reuse exact previously green candidate
         uses: actions/download-artifact@v4
         with:
@@ -48,6 +52,13 @@ jobs:
           path: incoming-evidence
       - name: Prepare rights-cleared public runtime subset
         run: python3 scripts/focused_prepare.py
+      - name: Retain initial input-driver failure evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: samerecipe-focused-evidence-0426572a59a2b4a9e94fd9e0c059999e5eacc70a
+          run-id: 46834080714
+          github-token: ${{ github.token }}
+          path: incoming-attempts/46834080714
       - name: Compile disposable probe only
         run: ./gradlew --no-daemon -p packaged-verification compileJava
       - name: Real packaged client-server viewer and reconnect interaction

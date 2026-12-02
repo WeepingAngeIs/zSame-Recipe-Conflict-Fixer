@@ -8,9 +8,6 @@ import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.widget.RecipeFillButtonWidget;
 import dev.emi.emi.screen.RecipeScreen;
 import dev.emi.emi.screen.WidgetGroup;
-import java.awt.Robot;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -52,7 +49,6 @@ public final class ProbeClient {
     private static boolean initialized, finished, executing, expectedDisconnect;
     private static volatile boolean screenshotDone = true;
     private static String queuedCapture;
-    private static Robot robot;
     private static ClientRecipePicker.View oldView;
     private static ResourceLocation postReconnectDefault;
 
@@ -67,7 +63,7 @@ public final class ProbeClient {
             if (!initialized) {
                 initialized = true;
                 require("true".equals(System.getenv("GITHUB_ACTIONS")), "Hosted probe must run in Actions");
-                robot = new Robot(); robot.setAutoDelay(35);
+                require(System.getenv("DISPLAY") != null, "Hosted Xvfb display is required");
                 ProbeMod.replies = reply -> {
                     REPLIES.put(reply.action(), reply);
                     if (!reply.success()) fail(new IllegalStateException("Server action " + reply.action() + ": " + reply.detail()));
@@ -114,9 +110,9 @@ public final class ProbeClient {
         add("server verifies single selected craft", () -> frames > 15, () -> command(3));
         add("prepare maximum-fill case", () -> reply(3), () -> command(4));
         add("open original recipe for Shift plus", () -> readyEmpty(4) && indexed(), () -> show(ProbeMod.LETS_DO));
-        add("hold actual Shift key", () -> recipeScreen() && frames > 12, () -> robot.keyPress(KeyEvent.VK_SHIFT));
+        add("hold actual Shift key", () -> recipeScreen() && frames > 12, () -> x11("keydown", "Shift_L"));
         add("native EMI Shift plus", () -> frames > 3, ProbeClient::clickFill);
-        add("release actual Shift key", () -> frames > 3, () -> robot.keyRelease(KeyEvent.VK_SHIFT));
+        add("release actual Shift key", () -> frames > 3, () -> x11("keyup", "Shift_L"));
         add("server verifies all four filled batches", ProbeClient::readyChoices, () -> command(5));
         add("expand after maximum fill", () -> reply(5), ProbeClient::expand);
         add("choose other original mod output", ProbeClient::expanded, () -> choose(ProbeMod.ANOTHER));
@@ -124,9 +120,9 @@ public final class ProbeClient {
             output(ProbeMod.ANOTHER, 3); checkLayout(); hoverChoice(ProbeMod.ANOTHER);
             capture("03-emi-shift-fill-three-curtain-selection.png");
         });
-        add("hold Shift for native result click", () -> screenshotDone, () -> robot.keyPress(KeyEvent.VK_SHIFT));
+        add("hold Shift for native result click", () -> screenshotDone, () -> x11("keydown", "Shift_L"));
         add("native shift craft", () -> frames > 3, ProbeClient::clickResult);
-        add("release craft Shift", () -> frames > 3, () -> robot.keyRelease(KeyEvent.VK_SHIFT));
+        add("release craft Shift", () -> frames > 3, () -> x11("keyup", "Shift_L"));
         add("server verifies exact twelve outputs", () -> frames > 15, () -> command(6));
         add("prepare active selection before reconnect", () -> reply(6), () -> command(7));
         add("viewer recipe before reconnect", () -> readyEmpty(7) && indexed(), () -> show(ProbeMod.LETS_DO));
@@ -235,15 +231,23 @@ public final class ProbeClient {
     }
     private static void click(PickerLayout.Rect r) { nativeClick(r.centerX(), r.centerY()); }
     private static void nativeClick(int x, int y) {
-        move(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+        move(x, y); x11("click", "1");
     }
     private static void move(int x, int y) {
         try (var stack = MemoryStack.stackPush()) {
             var wx = stack.mallocInt(1); var wy = stack.mallocInt(1);
             GLFW.glfwGetWindowPos(mc().getWindow().getWindow(), wx, wy);
             double scale = mc().getWindow().getGuiScale();
-            robot.mouseMove(wx.get(0) + (int) (x * scale), wy.get(0) + (int) (y * scale));
+            x11("mousemove", Integer.toString(wx.get(0) + (int) (x * scale)), Integer.toString(wy.get(0) + (int) (y * scale)));
         }
+    }
+    private static void x11(String... args) {
+        try {
+            var command = new ArrayList<String>(); command.add("xdotool"); command.addAll(List.of(args));
+            var process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            require(process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS), "Native X11 input timed out");
+            require(process.exitValue() == 0, "Native X11 input failed: " + new String(process.getInputStream().readAllBytes()));
+        } catch (Exception e) { throw new IllegalStateException("Hosted native input failed", e); }
     }
     private static void checkLayout() {
         var l = ClientRecipePicker.layout().orElseThrow(); var screen = (AbstractContainerScreen<?>) mc().screen;
@@ -280,10 +284,10 @@ public final class ProbeClient {
         if (finished) return;
         finished = true;
         try {
-            robot.keyRelease(KeyEvent.VK_SHIFT);
+            x11("keyup", "Shift_L");
             var report = new LinkedHashMap<String, Object>(ProbeMod.provenance());
             report.put("passed", passed); report.put("realDedicatedConnection", true);
-            report.put("nativeInput", "AWT Robot -> Xvfb -> GLFW -> Minecraft/EMI screen handlers");
+            report.put("nativeInput", "xdotool XTest -> Xvfb -> GLFW -> Minecraft/EMI screen handlers");
             report.put("checks", List.copyOf(CHECKS)); report.put("screenshots", List.copyOf(CAPTURES));
             report.put("lastStep", index < STEPS.size() ? STEPS.get(index).name() : "complete");
             if (failure != null) report.put("failure", failure.toString());

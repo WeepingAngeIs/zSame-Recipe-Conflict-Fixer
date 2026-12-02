@@ -17,7 +17,6 @@ neoForge {
             client()
             gameDirectory = file('run/client')
             programArguments.addAll '--width', '1280', '--height', '720', '--username', 'RecipeQA'
-            jvmArgument '-Djava.awt.headless=false'
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO

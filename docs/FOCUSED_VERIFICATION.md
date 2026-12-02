@@ -43,7 +43,7 @@ runners, Java 21, Minecraft 1.21.1, NeoForge 21.1.249. It opens the placed vanil
 crafting table's actual menu provider. It does not construct a substitute menu.
 
 The client opens the original recipe through EMI's API, then sends actual native
-mouse/Shift input through Robot, Xvfb and GLFW to EMI and Minecraft. Checks cover
+mouse/Shift input through xdotool/XTest, Xvfb and GLFW to EMI and Minecraft. Checks cover
 normal fill, maximum fill, choosing both original outputs, exact normal/shift
 craft output and consumption, EMI item hit-target overlap, disconnect with an
 active selection, ingredient return, reconnect, viewer refill, fresh menu session,
