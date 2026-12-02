@@ -1,0 +1,144 @@
+{
+  "scope": "Focused subset of public Unyielding 1.0.14; not the current live pack or its private rules",
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.249",
+  "java": 21,
+  "packSource": {
+    "url": "https://www.curseforge.com/minecraft/modpacks/cobblemon-unyielding/files/9606006",
+    "name": "Cobblemon-Unyielding-1.0.14.zip",
+    "sha256": "e8ca8063be848a7e7658eb7bc8cd0dc08da06cf5b8e33f7fe7e3ddac23f5e0a0"
+  },
+  "candidate": {
+    "commit": "a6253107c507151b25e42be0626caee0692a0695",
+    "run": 46515033047,
+    "artifact": 15426290550,
+    "name": "same-recipe-conflict-fixer-1.21.1-neoforge-0.1.0-beta.1.jar",
+    "sha256": "29bcc203730a4a818f56726ff917f1eb137384a7355bbcf5967644749f251246",
+    "bytes": 63439
+  },
+  "dependencies": [
+    {
+      "name": "emi",
+      "project": 580555,
+      "file": 8081408,
+      "url": "https://www.cursemaven.com/curse/maven/emi-580555/8081408/emi-580555-8081408.jar",
+      "bytes": 1111538,
+      "sha256": "b68691f94f0727fc517cac2ab55bd6658d1179cc8cc715fe610b60c37469bc4c",
+      "version": "1.1.24+1.21.1+neoforge",
+      "license": "MIT",
+      "sides": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "name": "jei",
+      "project": 238222,
+      "file": 8895652,
+      "url": "https://www.cursemaven.com/curse/maven/jei-238222/8895652/jei-238222-8895652.jar",
+      "bytes": 2156268,
+      "sha256": "f8f2d378f6291bb003e7aeb0675917227df5a428aa0842453ec3235d82ad735b",
+      "version": "19.56.0.441",
+      "license": "MIT",
+      "sides": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "name": "architectury",
+      "project": 419699,
+      "file": 8492726,
+      "url": "https://www.cursemaven.com/curse/maven/architectury-419699/8492726/architectury-419699-8492726.jar",
+      "bytes": 584734,
+      "sha256": "9cc92f2c09533fc5482c60f993bd891c655a0e32b637037cdcb7c2b23adedeeb",
+      "version": "13.0.11",
+      "license": "LGPL-3.0",
+      "sides": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "name": "fastbench",
+      "project": 288885,
+      "file": 6751534,
+      "url": "https://www.cursemaven.com/curse/maven/fastbench-288885/6751534/fastbench-288885-6751534.jar",
+      "bytes": 28635,
+      "sha256": "abf593ba1584c761f198989008d334c95932afe0a7c6b16af4baa16b54fd1449",
+      "version": "9.1.3",
+      "license": "MIT",
+      "sides": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "name": "placebo",
+      "project": 283644,
+      "file": 8463693,
+      "url": "https://www.cursemaven.com/curse/maven/placebo-283644/8463693/placebo-283644-8463693.jar",
+      "bytes": 324058,
+      "sha256": "1a844a5b081813b1edb82656329e54d38389ed470f6a6516a5887f5303d7daad",
+      "version": "9.9.2",
+      "license": "MIT",
+      "sides": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "name": "another-furniture",
+      "project": 610492,
+      "file": 7355747,
+      "version": "4.0.2",
+      "url": "https://www.cursemaven.com/curse/maven/another-furniture-610492/7355747/another-furniture-610492-7355747.jar",
+      "bytes": 2417424,
+      "sha256": "c61a66c73bcc5147d9983dc72c485493a612d2dbc078fcb86e2024155e34b7dd",
+      "license": "MIT (exact JAR metadata)",
+      "sides": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "name": "lets-do-furniture",
+      "project": 1062363,
+      "file": 7751818,
+      "version": "1.1.4",
+      "url": "https://mediafilez.forgecdn.net/files/7751/818/letsdo-furniture-neoforge-1.1.4.jar",
+      "bytes": 3901925,
+      "sha256": "c291928e4402ef638d2544fb3c551379375b80acf5a019383b57752a36196e54",
+      "license": "MIT code; reserved assets; original runtime use only",
+      "sides": [
+        "client",
+        "server"
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "dependency": "another-furniture",
+      "path": "data/another_furniture/recipe/white_curtain.json",
+      "sha256": "11b74879a8f42304b1e51dabb68318a1620f6da7a15d817c29eb14b28c40dc18",
+      "result": {
+        "count": 3,
+        "id": "another_furniture:white_curtain"
+      }
+    },
+    {
+      "dependency": "lets-do-furniture",
+      "path": "data/furniture/recipe/curtain_white.json",
+      "sha256": "adc99896607113891b03ff31e511f4da94a39df54104f575b13374accc35c6be",
+      "result": {
+        "id": "furniture:curtain_white",
+        "count": 4
+      }
+    }
+  ],
+  "rights": [
+    "Only original public mod JARs downloaded for disposable runtime; no third-party JAR/resource extraction in artifacts.",
+    "Let\u2019s Do official runtime/modpack guidance: https://lets-do.ch/faq/ ; original download: https://www.curseforge.com/minecraft/mc-mods/lets-do-furniture/files/7751818",
+    "Credits: Another Furniture by crispytwig/Starfish Studios; Let\u2019s Do Furniture by satisfy, berksire, cph101."
+  ]
+}

@@ -1,0 +1,74 @@
+# Focused packaged verification
+
+This continuation reuses the exact green production JAR from commit
+`a6253107c507151b25e42be0626caee0692a0695`, run
+[46515033047](https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46515033047).
+Its SHA-256 is `29bcc203730a4a818f56726ff917f1eb137384a7355bbcf5967644749f251246`.
+The probe has only a compile-time reference to that JAR. Both real game processes
+load the original file through NeoForge's mods directory and independently hash
+the owning mod file. Production classes are not rebuilt or placed on the runtime
+development classpath.
+
+## Exact public input and rights
+
+The published [Unyielding 1.0.14 archive](https://www.curseforge.com/minecraft/modpacks/cobblemon-unyielding/files/9606006)
+has SHA-256 `e8ca8063be848a7e7658eb7bc8cd0dc08da06cf5b8e33f7fe7e3ddac23f5e0a0`.
+Its manifest pins the dependency file IDs recorded in
+[`packaged-verification/dependencies.json`](../packaged-verification/dependencies.json).
+That archive was inspected for manifest and functional configuration values only.
+It is not installed in CI or redistributed. This is an archived-pack subset,
+not verification of the current live pack's dependencies or private recipe rules.
+
+The focused runtime includes EMI 1.1.24, JEI 19.56.0.441, FastBench 9.1.3,
+Placebo 9.9.2, Architectury 13.0.11, Another Furniture 4.0.2, and
+Let's Do Furniture 1.1.4. Every original JAR is size/hash checked. The probe adds
+no recipes, items, player attachments, or component types.
+
+Original overlapping recipes are `another_furniture:white_curtain` (three outputs)
+and `furniture:curtain_white` (four outputs). Both use two sticks above four white
+wool in a two-column, three-row shape. Their original resource hashes are checked
+inside the original dependency archives without extracting them into artifacts.
+
+The [Let's Do author FAQ](https://lets-do.ch/faq/) permits normal installation and
+modpack use while prohibiting rehosting/modification of original mod files.
+This workflow downloads the unmodified original from the official CurseForge CDN,
+credits the authors, and publishes no third-party JARs or extracted artwork/audio.
+Other dependency licenses and public download URLs are recorded with their pins.
+Screenshots are actual gameplay captures from the disposable verification runtime.
+
+## New checks only
+
+The separate `focused.yml` workflow runs on standard free `ubuntu-24.04` hosted
+runners, Java 21, Minecraft 1.21.1, NeoForge 21.1.249. It opens the placed vanilla
+crafting table's actual menu provider. It does not construct a substitute menu.
+
+The client opens the original recipe through EMI's API, then sends actual native
+mouse/Shift input through Robot, Xvfb and GLFW to EMI and Minecraft. Checks cover
+normal fill, maximum fill, choosing both original outputs, exact normal/shift
+craft output and consumption, EMI item hit-target overlap, disconnect with an
+active selection, ingredient return, reconnect, viewer refill, fresh menu session,
+rejection of an old-session packet requesting the opposite output, and crafting
+after reconnect. The exact JAR is checked independently in both processes.
+
+Four new screenshots are planned, with only reached scenarios included in evidence:
+the original EMI recipe, four-curtain chooser with tooltip, maximum fill with
+three-curtain selection, and acknowledged choice after dedicated reconnect.
+Pass/fail is determined by actual client/server JSON results and run conclusion;
+the existence of this procedure is not a passing result.
+
+## Evidence reuse and scope
+
+The old workflow ignores changes limited to this probe, its scripts, workflow,
+and documentation. The twelve previously passed visual scenarios are not run
+again. The focused workflow downloads their original evidence and consolidates
+it byte-for-byte with new captures and logs in one named evidence artifact.
+The old headless checks have logs/results and no screenshot; their separate
+development-client captures retain their original run/scope identification.
+
+This does not establish current live Unyielding recipe restrictions, all viewer
+add-ons, modded workstations, or exact Jail/Storage admission. The published pack
+also includes Visual Workbench, whose separate menu needs an adapter/verification;
+it is not included in this focused vanilla-menu runtime. No installed mod is
+removed, and Polymorph removability is not certified. No private pack artwork,
+player saves, credentials, live/TEST installation, default-branch merge, staging,
+release, paid runner, or local game/build execution is part of this workflow.

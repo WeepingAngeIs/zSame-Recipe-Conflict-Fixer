@@ -1,0 +1,34 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+version = '1.0'
+neoForge {
+    version = '21.1.249'
+    mods { samerecipe_probe { sourceSet sourceSets.main } }
+    runs {
+        probeServer {
+            server()
+            gameDirectory = file('run/server')
+            programArgument '--nogui'
+        }
+        probeClient {
+            client()
+            gameDirectory = file('run/client')
+            programArguments.addAll '--width', '1280', '--height', '720', '--username', 'RecipeQA'
+            jvmArgument '-Djava.awt.headless=false'
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            jvmArgument '-Xmx2G'
+            systemProperty 'samerecipe.focusedProbe', 'true'
+        }
+    }
+}
+repositories { mavenCentral() }
+dependencies {
+    // Compile against the exact published test artifact. Runtime loads that JAR from mods/.
+    compileOnly files('inputs/candidate.jar', 'inputs/emi.jar')
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

@@ -2,6 +2,13 @@ name: Hosted build and verification
 on:
   push:
     branches: ['codex/menu-scoped-chooser']
+    paths-ignore:
+      - 'packaged-verification/**'
+      - 'scripts/focused_*.py'
+      - 'scripts/focused_*.sh'
+      - '.github/workflows/focused.yml'
+      - '.github/workflows/verify.yml'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:

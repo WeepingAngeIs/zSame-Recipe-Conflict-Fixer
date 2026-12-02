@@ -1,0 +1,301 @@
+package dev.anya.samerecipe.probe;
+
+import com.google.gson.GsonBuilder;
+import dev.anya.samerecipe.client.ClientRecipePicker;
+import dev.anya.samerecipe.client.PickerLayout;
+import dev.anya.samerecipe.network.SelectPayload;
+import dev.emi.emi.api.EmiApi;
+import dev.emi.emi.api.widget.RecipeFillButtonWidget;
+import dev.emi.emi.screen.RecipeScreen;
+import dev.emi.emi.screen.WidgetGroup;
+import java.awt.Robot;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.system.MemoryStack;
+
+import static dev.anya.samerecipe.probe.ProbeMod.require;
+
+/** Hosted native input on a real client connected to a separate dedicated server. */
+@EventBusSubscriber(modid = ProbeMod.ID, value = Dist.CLIENT)
+public final class ProbeClient {
+    private record Step(String name, BooleanSupplier ready, Runnable action) {}
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static final List<String> CHECKS = new ArrayList<>();
+    private static final List<Map<String, Object>> CAPTURES = new ArrayList<>();
+    private static final Map<Integer, ProbeMod.Reply> REPLIES = new LinkedHashMap<>();
+    private static int index, frames;
+    private static long started, totalFrames, captureAfter;
+    private static boolean initialized, finished, executing, expectedDisconnect;
+    private static volatile boolean screenshotDone = true;
+    private static String queuedCapture;
+    private static Robot robot;
+    private static ClientRecipePicker.View oldView;
+    private static ResourceLocation postReconnectDefault;
+
+    @SubscribeEvent public static void pre(RenderFrameEvent.Pre e) {
+        if (Boolean.getBoolean("samerecipe.focusedProbe") && initialized && !finished) mc().getToasts().clear();
+    }
+    @SubscribeEvent public static void frame(RenderFrameEvent.Post e) {
+        if (!Boolean.getBoolean("samerecipe.focusedProbe") || finished || executing) return;
+        executing = true;
+        try {
+            totalFrames++;
+            if (!initialized) {
+                initialized = true;
+                require("true".equals(System.getenv("GITHUB_ACTIONS")), "Hosted probe must run in Actions");
+                robot = new Robot(); robot.setAutoDelay(35);
+                ProbeMod.replies = reply -> {
+                    REPLIES.put(reply.action(), reply);
+                    if (!reply.success()) fail(new IllegalStateException("Server action " + reply.action() + ": " + reply.detail()));
+                };
+                sequence(); started = System.nanoTime();
+            }
+            frames++;
+            if (finished) return;
+            if (queuedCapture != null && totalFrames >= captureAfter) {
+                String name = queuedCapture; queuedCapture = null; captureNow(name);
+            }
+            require(!(mc().screen instanceof DisconnectedScreen) || expectedDisconnect,
+                    "Unexpected disconnect at " + STEPS.get(index).name());
+            require(System.nanoTime() - started < 120_000_000_000L,
+                    "Timeout at " + STEPS.get(index).name() + " screen=" + mc().screen + " view=" + ClientRecipePicker.view());
+            Step s = STEPS.get(index);
+            if (s.ready().getAsBoolean()) {
+                System.out.println("SAMERECIPE_FOCUSED_STEP " + index + " " + s.name());
+                s.action().run(); index++; frames = 0; started = System.nanoTime();
+            }
+        } catch (Throwable t) { fail(t); }
+        finally { executing = false; }
+    }
+
+    private static void sequence() {
+        add("connect exact packaged candidate", () -> mc().getOverlay() == null && mc().screen != null, () -> {
+            ProbeMod.provenance();
+            require(ModList.get().isLoaded("jei") && ModList.get().isLoaded("emi"), "Both exact viewers must load");
+            connect();
+        });
+        add("prepare real workbench and inventory", () -> mc().player != null, () -> command(1));
+        add("open original Let’s Do recipe in EMI", () -> readyEmpty(1) && indexed(), () -> show(ProbeMod.LETS_DO));
+        add("capture actual recipe viewer", () -> recipeScreen() && frames > 15, () -> capture("01-emi-original-curtain-recipe.png"));
+        add("native EMI plus click", () -> screenshotDone, ProbeClient::clickFill);
+        add("assert real single-batch viewer fill", ProbeClient::readyChoices, () -> command(2));
+        add("expand compact chooser", () -> reply(2), ProbeClient::expand);
+        add("select three-curtain option", ProbeClient::expanded, () -> choose(ProbeMod.ANOTHER));
+        add("select four-curtain option", () -> selected(ProbeMod.ANOTHER), () -> choose(ProbeMod.LETS_DO));
+        add("capture real output identity/count and tooltip", () -> selected(ProbeMod.LETS_DO), () -> {
+            output(ProbeMod.LETS_DO, 4); checkLayout(); hoverChoice(ProbeMod.LETS_DO);
+            capture("02-real-conflict-four-curtains.png");
+        });
+        add("native selected result pickup", () -> screenshotDone, ProbeClient::clickResult);
+        add("server verifies single selected craft", () -> frames > 15, () -> command(3));
+        add("prepare maximum-fill case", () -> reply(3), () -> command(4));
+        add("open original recipe for Shift plus", () -> readyEmpty(4) && indexed(), () -> show(ProbeMod.LETS_DO));
+        add("hold actual Shift key", () -> recipeScreen() && frames > 12, () -> robot.keyPress(KeyEvent.VK_SHIFT));
+        add("native EMI Shift plus", () -> frames > 3, ProbeClient::clickFill);
+        add("release actual Shift key", () -> frames > 3, () -> robot.keyRelease(KeyEvent.VK_SHIFT));
+        add("server verifies all four filled batches", ProbeClient::readyChoices, () -> command(5));
+        add("expand after maximum fill", () -> reply(5), ProbeClient::expand);
+        add("choose other original mod output", ProbeClient::expanded, () -> choose(ProbeMod.ANOTHER));
+        add("capture maximum filled real conflict", () -> selected(ProbeMod.ANOTHER), () -> {
+            output(ProbeMod.ANOTHER, 3); checkLayout(); hoverChoice(ProbeMod.ANOTHER);
+            capture("03-emi-shift-fill-three-curtain-selection.png");
+        });
+        add("hold Shift for native result click", () -> screenshotDone, () -> robot.keyPress(KeyEvent.VK_SHIFT));
+        add("native shift craft", () -> frames > 3, ProbeClient::clickResult);
+        add("release craft Shift", () -> frames > 3, () -> robot.keyRelease(KeyEvent.VK_SHIFT));
+        add("server verifies exact twelve outputs", () -> frames > 15, () -> command(6));
+        add("prepare active selection before reconnect", () -> reply(6), () -> command(7));
+        add("viewer recipe before reconnect", () -> readyEmpty(7) && indexed(), () -> show(ProbeMod.LETS_DO));
+        add("viewer fill before reconnect", () -> recipeScreen() && frames > 12, ProbeClient::clickFill);
+        add("expand before reconnect", ProbeClient::readyChoices, ProbeClient::expand);
+        add("select before reconnect", ProbeClient::expanded, () -> choose(ProbeMod.LETS_DO));
+        add("disconnect with active server selection", () -> selected(ProbeMod.LETS_DO), () -> {
+            oldView = view(); expectedDisconnect = true;
+            mc().getConnection().getConnection().disconnect(Component.literal("Disposable focused reconnect verification"));
+        });
+        add("confirm cleanup then reconnect", () -> mc().player == null && frames > 15, () -> {
+            require(ClientRecipePicker.view().isEmpty(), "Chooser survived disconnect"); connect();
+        });
+        add("prepare after dedicated reconnect", () -> mc().player != null, () -> command(8));
+        add("viewer rebuilt real recipe after reconnect", () -> readyEmpty(8) && indexed(), () -> show(ProbeMod.LETS_DO));
+        add("native viewer fill after reconnect", () -> recipeScreen() && frames > 15, ProbeClient::clickFill);
+        add("reject old-session selection over real connection", ProbeClient::readyChoices, () -> {
+            require(view().sessionId() != oldView.sessionId(), "Menu session persisted across reconnect");
+            postReconnectDefault = view().selectedId();
+            var opposite = postReconnectDefault.equals(ProbeMod.LETS_DO) ? ProbeMod.ANOTHER : ProbeMod.LETS_DO;
+            PacketDistributor.sendToServer(new SelectPayload(oldView.menuId(), oldView.sessionId(), oldView.revision(), opposite));
+        });
+        add("old session cannot override new grid", () -> readyChoices() && frames > 15, () -> {
+            require(view().selectedId().equals(postReconnectDefault), "Stale pre-reconnect choice changed new result");
+            CHECKS.add("Actual dedicated reconnect, viewer reindex/fill, fresh session, old-session packet rejected");
+            expand();
+        });
+        add("post-reconnect select other option", ProbeClient::expanded, () -> choose(ProbeMod.ANOTHER));
+        add("post-reconnect choose four curtains", () -> selected(ProbeMod.ANOTHER), () -> choose(ProbeMod.LETS_DO));
+        add("capture original post-reconnect gameplay", () -> selected(ProbeMod.LETS_DO), () -> {
+            output(ProbeMod.LETS_DO, 4); checkLayout(); hoverChoice(ProbeMod.LETS_DO);
+            capture("04-dedicated-reconnect-real-choice.png");
+        });
+        add("native pickup after reconnect", () -> screenshotDone, ProbeClient::clickResult);
+        add("server verifies post-reconnect craft", () -> frames > 15, () -> command(9));
+        add("save server evidence", () -> reply(9), () -> command(10));
+        add("save client evidence", () -> reply(10) && screenshotDone, () -> finish(true, null));
+    }
+
+    private static void add(String n, BooleanSupplier r, Runnable a) { STEPS.add(new Step(n, r, a)); }
+    private static Minecraft mc() { return Minecraft.getInstance(); }
+    private static ClientRecipePicker.View view() { return ClientRecipePicker.view().orElseThrow(); }
+    private static boolean reply(int n) { return REPLIES.containsKey(n) && REPLIES.get(n).success(); }
+    private static void command(int n) { REPLIES.remove(n); PacketDistributor.sendToServer(new ProbeMod.Command(n)); }
+    private static void connect() {
+        expectedDisconnect = false;
+        ConnectScreen.startConnecting(new TitleScreen(), mc(), ServerAddress.parseString("127.0.0.1:25565"),
+                new ServerData("Disposable focused verification", "127.0.0.1:25565", ServerData.Type.OTHER), false, null);
+    }
+    private static boolean readyEmpty(int command) {
+        return reply(command) && mc().screen instanceof CraftingScreen && frames > 10
+                && mc().player.containerMenu.getSlot(0).getItem().isEmpty();
+    }
+    private static boolean indexed() {
+        return EmiApi.getRecipeManager().getRecipe(ProbeMod.ANOTHER) != null
+                && EmiApi.getRecipeManager().getRecipe(ProbeMod.LETS_DO) != null;
+    }
+    private static boolean recipeScreen() { return mc().screen instanceof RecipeScreen; }
+    private static void show(ResourceLocation id) {
+        EmiApi.setSearchText("curtain");
+        var recipe = EmiApi.getRecipeManager().getRecipe(id);
+        require(recipe != null, "Original recipe absent from viewer " + id);
+        EmiApi.displayRecipe(recipe);
+    }
+    private static boolean readyChoices() {
+        return mc().screen instanceof CraftingScreen && ClientRecipePicker.view().filter(v ->
+                v.choices().size() == 2 && !v.pending() && !v.stale()).isPresent() && frames > 5;
+    }
+    private static boolean expanded() { return readyChoices() && view().expanded(); }
+    private static boolean selected(ResourceLocation id) { return readyChoices() && view().selectedId().equals(id); }
+    private static void expand() { if (!view().expanded()) click(ClientRecipePicker.layout().orElseThrow().trigger()); }
+    private static void choose(ResourceLocation id) {
+        require(expanded(), "Chooser must be open for native click");
+        int i = view().choices().indexOf(id) - view().firstVisible();
+        require(i >= 0, "Missing original choice " + id);
+        click(ClientRecipePicker.layout().orElseThrow().slots().get(i));
+    }
+    private static void hoverChoice(ResourceLocation id) {
+        int i = view().choices().indexOf(id) - view().firstVisible();
+        var r = ClientRecipePicker.layout().orElseThrow().slots().get(i); move(r.centerX(), r.centerY());
+    }
+    private static void output(ResourceLocation id, int count) {
+        var s = mc().player.containerMenu.getSlot(0).getItem();
+        require(s.is(ProbeMod.item(id)) && s.getCount() == count, "Normal result differs from acknowledged choice " + s);
+        require(view().outputCounts().get(view().choices().indexOf(ProbeMod.ANOTHER)) == 3
+                && view().outputCounts().get(view().choices().indexOf(ProbeMod.LETS_DO)) == 4, "Chooser counts differ from originals");
+        CHECKS.add("Acknowledged original output " + id + " x" + count);
+    }
+
+    @SuppressWarnings("unchecked") private static void clickFill() {
+        try {
+            // Observe only rendered widget geometry; the actual click goes through OS/GLFW input.
+            var field = RecipeScreen.class.getDeclaredField("currentPage"); field.setAccessible(true);
+            for (var group : (List<WidgetGroup>) field.get(mc().screen)) for (var widget : group.widgets) {
+                if (widget instanceof RecipeFillButtonWidget) {
+                    var b = widget.getBounds(); nativeClick(group.x() + b.x() + b.width() / 2,
+                            group.y() + b.y() + b.height() / 2); return;
+                }
+            }
+            throw new IllegalStateException("Real EMI fill button absent");
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    private static void clickResult() {
+        var s = (AbstractContainerScreen<?>) mc().screen; var slot = s.getMenu().getSlot(0);
+        nativeClick(s.getGuiLeft() + slot.x + 8, s.getGuiTop() + slot.y + 8);
+    }
+    private static void click(PickerLayout.Rect r) { nativeClick(r.centerX(), r.centerY()); }
+    private static void nativeClick(int x, int y) {
+        move(x, y); robot.mousePress(InputEvent.BUTTON1_DOWN_MASK); robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+    }
+    private static void move(int x, int y) {
+        try (var stack = MemoryStack.stackPush()) {
+            var wx = stack.mallocInt(1); var wy = stack.mallocInt(1);
+            GLFW.glfwGetWindowPos(mc().getWindow().getWindow(), wx, wy);
+            double scale = mc().getWindow().getGuiScale();
+            robot.mouseMove(wx.get(0) + (int) (x * scale), wy.get(0) + (int) (y * scale));
+        }
+    }
+    private static void checkLayout() {
+        var l = ClientRecipePicker.layout().orElseThrow(); var screen = (AbstractContainerScreen<?>) mc().screen;
+        List<PickerLayout.Rect> rects = new ArrayList<>(l.slots()); rects.add(l.trigger()); rects.add(l.panel());
+        for (var r : rects) {
+            require(r.inside(0, 0, screen.width, screen.height), "Chooser clipped " + r);
+            require(EmiApi.getHoveredStack(r.centerX(), r.centerY(), false).isEmpty(), "EMI item overlay overlaps chooser " + r);
+            for (var slot : screen.getMenu().slots) {
+                int x = screen.getGuiLeft() + slot.x, y = screen.getGuiTop() + slot.y;
+                require(r.right() <= x || r.x() >= x + 16 || r.bottom() <= y || r.y() >= y + 16,
+                        "Chooser overlaps native slot " + slot.index);
+            }
+        }
+        CHECKS.add("Archived EMI layout: picker bounds clear of inventory slots and EMI item hit targets at 1280x720, GUI 2");
+    }
+    private static void capture(String name) {
+        require(queuedCapture == null, "Capture already pending");
+        screenshotDone = false; queuedCapture = name; captureAfter = totalFrames + 3;
+    }
+    private static void captureNow(String name) {
+        Screenshot.grab(mc().gameDirectory, name, mc().getMainRenderTarget(), msg -> {
+            try {
+                require(Files.size(mc().gameDirectory.toPath().resolve("screenshots").resolve(name)) > 0, "Empty capture");
+                var data = new LinkedHashMap<String, Object>();
+                data.put("file", name); data.put("scenario", STEPS.get(Math.max(0, index - 1)).name());
+                data.put("candidateJarSha256", ProbeMod.JAR_SHA);
+                data.put("screen", mc().screen == null ? "none" : mc().screen.getClass().getName());
+                data.put("picker", ClientRecipePicker.view().map(Object::toString).orElse("none"));
+                CAPTURES.add(data); screenshotDone = true;
+            } catch (Throwable t) { fail(t); }
+        });
+    }
+    private static void finish(boolean passed, Throwable failure) {
+        if (finished) return;
+        finished = true;
+        try {
+            robot.keyRelease(KeyEvent.VK_SHIFT);
+            var report = new LinkedHashMap<String, Object>(ProbeMod.provenance());
+            report.put("passed", passed); report.put("realDedicatedConnection", true);
+            report.put("nativeInput", "AWT Robot -> Xvfb -> GLFW -> Minecraft/EMI screen handlers");
+            report.put("checks", List.copyOf(CHECKS)); report.put("screenshots", List.copyOf(CAPTURES));
+            report.put("lastStep", index < STEPS.size() ? STEPS.get(index).name() : "complete");
+            if (failure != null) report.put("failure", failure.toString());
+            Files.writeString(mc().gameDirectory.toPath().resolve("client-results.json"),
+                    new GsonBuilder().setPrettyPrinting().create().toJson(report));
+            System.out.println(passed ? "SAMERECIPE_FOCUSED_PASS" : "SAMERECIPE_FOCUSED_FAIL");
+            mc().stop();
+        } catch (Throwable t) { t.printStackTrace(); System.exit(1); }
+    }
+    private static void fail(Throwable t) {
+        if (finished) return;
+        t.printStackTrace();
+        finish(false, t);
+    }
+}

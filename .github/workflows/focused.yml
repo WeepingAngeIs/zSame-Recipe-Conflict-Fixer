@@ -1,0 +1,65 @@
+name: Focused packaged viewer and reconnect verification
+on:
+  push:
+    branches: ['codex/menu-scoped-chooser']
+    paths:
+      - 'packaged-verification/**'
+      - 'scripts/focused_*.py'
+      - 'scripts/focused_*.sh'
+      - '.github/workflows/focused.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: samerecipe-focused-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+      LIBGL_ALWAYS_SOFTWARE: 'true'
+      ALSOFT_DRIVERS: 'null'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Reuse exact previously green candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: samerecipe-test-jar-a6253107c507151b25e42be0626caee0692a0695
+          run-id: 46515033047
+          github-token: ${{ github.token }}
+          path: incoming-candidate
+      - name: Reuse twelve original captures and green reports
+        uses: actions/download-artifact@v4
+        with:
+          name: samerecipe-evidence-a6253107c507151b25e42be0626caee0692a0695
+          run-id: 46515033047
+          github-token: ${{ github.token }}
+          path: incoming-evidence
+      - name: Prepare rights-cleared public runtime subset
+        run: python3 scripts/focused_prepare.py
+      - name: Compile disposable probe only
+        run: ./gradlew --no-daemon -p packaged-verification compileJava
+      - name: Real packaged client-server viewer and reconnect interaction
+        run: bash scripts/focused_interaction.sh
+      - name: Consolidate original evidence without rerunning old scenarios
+        if: always()
+        run: python3 scripts/focused_collect.py
+      - name: Upload one named evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: samerecipe-focused-evidence-${{ github.sha }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30

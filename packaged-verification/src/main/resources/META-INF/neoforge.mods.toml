@@ -1,0 +1,12 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="samerecipe_probe"
+version="1.0"
+displayName="Same Recipe Focused Hosted Probe"
+[[dependencies.samerecipe_probe]]
+modId="samerecipe"
+type="required"
+versionRange="[0.1.0-beta.1]"
+side="BOTH"
