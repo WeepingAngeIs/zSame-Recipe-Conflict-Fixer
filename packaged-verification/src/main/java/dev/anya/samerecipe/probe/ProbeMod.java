@@ -32,6 +32,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
@@ -46,7 +47,10 @@ public final class ProbeMod {
     private static final List<String> CHECKS = new ArrayList<>();
     private static final Map<String, Object> OBSERVATIONS = new LinkedHashMap<>();
 
-    public ProbeMod(IEventBus bus) { bus.addListener(ProbeMod::register); }
+    public ProbeMod(IEventBus bus) {
+        bus.addListener(ProbeMod::register);
+        NeoForge.EVENT_BUS.addListener(RestartProbe::tick);
+    }
 
     private static void register(RegisterPayloadHandlersEvent event) {
         var r = event.registrar("1");
@@ -150,7 +154,7 @@ public final class ProbeMod {
                             "Unexpected pre-disconnect accounting: " + before);
                     OBSERVATIONS.put("beforeDisconnect", before);
                 }
-                default -> throw new IllegalArgumentException("Unknown probe action " + action);
+                default -> RestartProbe.execute(p, action);
             }
             PacketDistributor.sendToPlayer(p, new Reply(action, true, "ok"));
         } catch (Throwable t) {
@@ -159,7 +163,7 @@ public final class ProbeMod {
         }
     }
 
-    private static void prepare(ServerPlayer p) {
+    static void prepare(ServerPlayer p) {
         provenance();
         p.closeContainer();
         p.getInventory().clearContent();
@@ -185,7 +189,7 @@ public final class ProbeMod {
         p.containerMenu.broadcastChanges();
     }
 
-    private static void checkGrid(ServerPlayer p, int batches) {
+    static void checkGrid(ServerPlayer p, int batches) {
         var grid = ((CraftingAccess) p.containerMenu).samerecipe$grid();
         require(gridCount(p) == 6 * batches, "Viewer fill grid count: " + gridCount(p) + ", expected " + (6 * batches));
         int sticks = 0, wool = 0;
@@ -209,28 +213,28 @@ public final class ProbeMod {
     }
 
     public static Item item(ResourceLocation id) { return BuiltInRegistries.ITEM.get(id); }
-    private static int count(ServerPlayer p, Item item) {
+    static int count(ServerPlayer p, Item item) {
         int n = 0;
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             var s = p.getInventory().getItem(i); if (s.is(item)) n += s.getCount();
         }
         return n;
     }
-    private static int total(ServerPlayer p, Item item) {
+    static int total(ServerPlayer p, Item item) {
         int n = count(p, item);
         var g = ((CraftingAccess) p.containerMenu).samerecipe$grid();
         for (int i = 0; i < g.getContainerSize(); i++) if (g.getItem(i).is(item)) n += g.getItem(i).getCount();
         return n;
     }
-    private static int gridCount(ServerPlayer p) {
+    static int gridCount(ServerPlayer p) {
         var g = ((CraftingAccess) p.containerMenu).samerecipe$grid(); int n = 0;
         for (int i = 0; i < g.getContainerSize(); i++) n += g.getItem(i).getCount(); return n;
     }
-    private static List<ItemEntity> inputDrops(ServerPlayer p) {
+    static List<ItemEntity> inputDrops(ServerPlayer p) {
         return p.serverLevel().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(16), e ->
                 e.isAlive() && (e.getItem().is(Items.STICK) || e.getItem().is(Items.WHITE_WOOL)));
     }
-    private static Map<String, Integer> accounting(ServerPlayer p) {
+    static Map<String, Integer> accounting(ServerPlayer p) {
         int sticks = 0, wool = 0;
         for (var e : inputDrops(p)) {
             if (e.getItem().is(Items.STICK)) sticks += e.getItem().getCount();

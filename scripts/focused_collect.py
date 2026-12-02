@@ -1,4 +1,4 @@
-"""Allowlist evidence; preserve previous green captures without rerunning them."""
+"""Allowlisted restart evidence; reuse all original captures unchanged."""
 import hashlib
 import json
 import os
@@ -6,10 +6,12 @@ from pathlib import Path
 import shutil
 
 root = Path(__file__).resolve().parents[1]
-out = root / "evidence"
+out = root / 'evidence'
 out.mkdir(exist_ok=True)
-probe = root / "packaged-verification"
-pins = json.loads((probe / "dependencies.json").read_text())
+probe = root / 'packaged-verification'
+pins = json.loads((probe / 'dependencies.json').read_text())
+run_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+prior_run = 'https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46835542847'
 
 
 def copy(src, dst):
@@ -17,98 +19,126 @@ def copy(src, dst):
     shutil.copyfile(src, dst)
 
 
-for side in ("client", "server"):
-    source = probe / "run" / side
-    for name in ("client-results.json", "server-results.json", "logs/latest.log", "probe.log"):
-        if (source / name).is_file(): copy(source / name, out / "current" / side / name)
-    if side == "client":
-        for p in sorted((source / "screenshots").glob("*.png")):
-            copy(p, out / "current" / "screenshots" / p.name)
-copy(probe / "dependencies.json", out / "current" / "dependencies.json")
-copy(probe / "emi-layout.css", out / "current" / "emi-layout.css")
-if (probe / "inputs/prepared.json").is_file(): copy(probe / "inputs/prepared.json", out / "current/prepared.json")
+for side in ('client', 'server'):
+    source = probe / 'run' / side
+    # Never copy worlds, player data, private SNBT comparisons, options or configs.
+    names = ['restart-orchestration.json', 'logs/latest.log']
+    for phase in ('before', 'after'):
+        names += [f'{side}-results-{phase}.json', f'logs/latest-{phase}.log', f'probe-{phase}.log']
+    for name in names:
+        if (source / name).is_file():
+            copy(source / name, out / 'current' / side / name)
+    if side == 'client':
+        for p in sorted((source / 'screenshots').glob('*.png')):
+            copy(p, out / 'current/screenshots' / p.name)
+for name in ('dependencies.json', 'emi-layout.css'):
+    copy(probe / name, out / 'current' / name)
+if (probe / 'inputs/prepared.json').is_file():
+    copy(probe / 'inputs/prepared.json', out / 'current/prepared.json')
 
-previous = root / "incoming-evidence"
-for p in previous.rglob("*"):
-    if p.is_file():
-        # Previous artifact contains only its already audited logs/results/reports/screenshots.
-        rel = p.relative_to(previous)
-        assert not any(part.lower() in ("playerdata", "advancements", "stats", "mods", "assets", "resourcepacks") for part in rel.parts)
-        assert p.suffix.lower() not in (".jar", ".mca", ".dat", ".ogg", ".mp3", ".zip")
-        copy(p, out / "previous-green" / rel)
-previous_pngs = list((out / "previous-green").rglob("*.png"))
-assert len(previous_pngs) == 12, "The exact twelve previous captures must be reused"
+previous = root / 'incoming-previous'
+prior_index = json.loads((previous / 'EVIDENCE-INDEX.json').read_text())
+for entry in prior_index['files']:
+    p = previous / entry['path']
+    assert p.is_relative_to(previous) and '..' not in p.relative_to(previous).parts
+    assert p.stat().st_size == entry['bytes']
+    assert hashlib.sha256(p.read_bytes()).hexdigest() == entry['sha256']
+for p in previous.rglob('*'):
+    if not p.is_file():
+        continue
+    rel = p.relative_to(previous)
+    assert not any(part.lower() in ('playerdata', 'advancements', 'stats', 'mods', 'assets', 'resourcepacks', 'world') for part in rel.parts)
+    assert p.suffix.lower() not in ('.jar', '.class', '.mca', '.dat', '.snbt', '.ogg', '.mp3', '.zip')
+    copy(p, out / 'reused-evidence' / rel)
+old_pngs = list((out / 'reused-evidence').rglob('*.png'))
+assert len(old_pngs) == 16, 'Reuse all sixteen original captures; do not rerun them'
 
-for attempt in (root / "incoming-attempts").glob("*"):
-    if not attempt.is_dir(): continue
-    for p in (attempt / "current").rglob("*"):
-        if p.is_file() and p.suffix.lower() in (".json", ".log", ".png", ".css"):
-            copy(p, out / "earlier-attempts" / attempt.name / "current" / p.relative_to(attempt / "current"))
-    for name in ("EVIDENCE-INDEX.json", "EVIDENCE-INDEX.md"):
-        if (attempt / name).is_file(): copy(attempt / name, out / "earlier-attempts" / attempt.name / name)
-
-run_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-files = [{"path": str(p.relative_to(out)), "bytes": p.stat().st_size,
-          "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(out.rglob("*")) if p.is_file()]
-report = {
-    "candidate": pins["candidate"],
-    "focusedProbeCommit": os.environ["GITHUB_SHA"], "focusedRun": run_url,
-    "scope": pins["scope"],
-    "previousEvidence": {"run": "https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46515033047",
-        "commit": pins["candidate"]["commit"], "artifact": 15425710708,
-        "originalPngCount": 12, "rerun": False},
-    "newEvidence": {"source": "Actual Minecraft framebuffer on free GitHub-hosted Ubuntu under Xvfb",
-        "screenshots": [str(p.relative_to(out)) for p in sorted((out / "current/screenshots").glob("*.png"))],
-        "headlessChecksHaveScreenshots": False},
-    "initialAttempt": {"run": "https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834080714",
-        "commit": "0426572a59a2b4a9e94fd9e0c059999e5eacc70a",
-        "result": "Probe input driver stopped before interaction: Minecraft forced Java AWT headless mode",
-        "screenshots": [], "candidateChanged": False},
-    "reusedRecipeInteraction": {"run": "https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46834589675",
-        "commit": "84fc59fc2f1241a223954ffa1907ed8dad11eb13", "overallRunConclusion": "failure",
-        "completedChecks": "Native normal/Shift EMI fill, both chooser outputs, exact normal and shift craft; acknowledged by server before reconnect",
-        "stoppedAt": "Inventory-only reconnect assertion; continuation measures inventory plus ground item conservation",
-        "originalScreenshots": ["01-emi-original-curtain-recipe.png", "02-real-conflict-four-curtains.png", "03-emi-shift-fill-three-curtain-selection.png"],
-        "rerunCompletedRecipeScenarios": False},
-    "files": files,
+scenarios = {
+    '05-server-restart-selected-before.png': 'Acknowledged nondefault conflict before native close and graceful server restart',
+    '06-server-restart-fresh-default.png': 'Existing workbench after saved-world restart; native EMI refill follows fresh manager default',
+    '07-server-restart-crafted-output.png': 'Fresh post-restart native craft: exact selected output on cursor; consumption checked by server',
 }
-(out / "EVIDENCE-INDEX.json").write_text(json.dumps(report, indent=2) + "\n")
-(out / "EVIDENCE-INDEX.md").write_text(f"""# Same Recipe focused evidence
+captures = []
+for p in sorted(out.rglob('*.png')):
+    rel = str(p.relative_to(out))
+    if rel.startswith('current/'):
+        captures.append({'file': rel, 'scenario': scenarios[p.name], 'run': run_url,
+                         'probeCommit': os.environ['GITHUB_SHA'], 'candidate': pins['candidate'], 'reused': False})
+    else:
+        if '/previous-green/' in rel:
+            source_run, source_commit = 46515033047, pins['candidate']['commit']
+            scope = 'Original development-client visual scenario; synthetic recipes; original scope retained'
+        elif '/46834589675/' in rel:
+            source_run, source_commit = 46834589675, '84fc59fc2f1241a223954ffa1907ed8dad11eb13'
+            scope = 'Completed real recipe interaction; source run later failed a different reconnect assertion'
+        else:
+            assert '/current/screenshots/04-dedicated-reconnect-real-choice.png' in rel
+            source_run, source_commit = 46835542847, 'dae4dcb858b7c4dbf3422d01cc9cf8c93a88d00e'
+            scope = 'Passing dedicated-client reconnect with exact packaged candidate'
+        captures.append({'file': rel, 'scenario': p.name, 'scope': scope,
+                         'run': f'https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/{source_run}',
+                         'probeCommit': source_commit, 'candidate': pins['candidate'], 'reused': True})
 
-Candidate: `{pins['candidate']['name']}` from `{pins['candidate']['commit']}`.
-SHA-256: `{pins['candidate']['sha256']}`. Both running processes independently verify their loaded mod JAR.
+phase_results = {}
+for side in ('client', 'server'):
+    for phase in ('before', 'after'):
+        p = out / 'current' / side / f'{side}-results-{phase}.json'
+        phase_results[f'{side}-{phase}'] = json.loads(p.read_text()).get('passed') if p.is_file() else None
+files = [{'path': str(p.relative_to(out)), 'bytes': p.stat().st_size,
+          'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(out.rglob('*')) if p.is_file()]
+report = {
+    'candidate': pins['candidate'], 'focusedProbeCommit': os.environ['GITHUB_SHA'], 'focusedRun': run_url,
+    'scope': pins['scope'], 'case': 'ordinary conflict selection across graceful dedicated server restart',
+    'phaseResults': phase_results,
+    'reusedEvidence': {'run': prior_run, 'commit': 'dae4dcb858b7c4dbf3422d01cc9cf8c93a88d00e',
+                       'artifact': 15581998782, 'originalPngCount': 16, 'rerun': False},
+    'screenshots': captures, 'headlessChecksHaveScreenshots': False,
+    'playerDataExported': False, 'files': files,
+}
+(out / 'EVIDENCE-INDEX.json').write_text(json.dumps(report, indent=2) + '\n')
+(out / 'EVIDENCE-INDEX.md').write_text(f'''# Same Recipe crafting persistence evidence
 
-Focused probe commit: `{os.environ['GITHUB_SHA']}`. Run: {run_url}
+Candidate: {pins['candidate']['name']} from {pins['candidate']['commit']}.
+SHA-256: {pins['candidate']['sha256']}. Every client/server process hashes its actual loaded production JAR.
 
-## Original visual scenarios and their actual runs
+New probe commit: {os.environ['GITHUB_SHA']}. Run: {run_url}
 
-From run 46834589675, probe commit `84fc59fc2f1241a223954ffa1907ed8dad11eb13`, in `earlier-attempts/46834589675/current/screenshots/`:
+## New ordinary-crafting persistence case
 
-1. `01-emi-original-curtain-recipe.png`: real Let’s Do Furniture recipe displayed by EMI with JEI loaded.
-2. `02-real-conflict-four-curtains.png`: original two-mod conflict, four-curtain selection and tooltip.
-3. `03-emi-shift-fill-three-curtain-selection.png`: real EMI Shift+fill, four ingredient batches, three-curtain choice before shift craft.
-From the current reconnect-only run and commit identified above, in `current/screenshots/`:
+Two fresh client/server process pairs use the same disposable saved world and exact approved dependency pins.
+The first client selects the nondefault original furniture recipe and closes the table with native Escape input.
+The server checks ingredient conservation, attachments and persistent data, then stops gracefully after client exit.
+The second server loads the unchanged saved world. Before fixture mutation, its probe compares exact inventory
+item/count/component data and saved attachment/persistent data against a private baseline kept only on the runner.
+No fixture inventory, location or world reset occurs after restart. The existing table is reopened and EMI's actual
+plus button refills it. The chooser must follow the current manager default, not the previous nondefault selection.
+A fresh native selection/craft and close with the output on the cursor must conserve inputs and return output once.
 
-4. `04-dedicated-reconnect-real-choice.png`: same dedicated client after reconnect, viewer fill and acknowledged fresh-session selection.
+Original new framebuffer captures, only if reached, are in current/screenshots/:
 
-The current job runs only the unfinished reconnect checks. The first three real-recipe captures/checks and the older twelve visual scenarios are reused without reruns. The source run for the first three images stopped later at an inventory-only reconnect assertion, so those captures are not evidence that its reconnect passed. Its logs/results are preserved. The continuation checks inventory plus dropped ingredients before resetting the disposable fixture for the post-reconnect craft.
-See `current/client/client-results.json` and `current/server/server-results.json` for pass/fail and observed checks.
-Native input uses xdotool/XTest → Xvfb → GLFW → Minecraft/EMI. EMI's API opens the original recipe page; its actual plus button receives native clicks.
+- 05-server-restart-selected-before.png: acknowledged nondefault choice before restart.
+- 06-server-restart-fresh-default.png: restored workbench, fresh manager-default choice after restart.
+- 07-server-restart-crafted-output.png: actual crafted output on the cursor after restart.
+
+These are Minecraft screenshots under Xvfb, not a separate visual demo. Native input is xdotool/XTest to GLFW.
+JSON reports and restart-orchestration.json establish actual pass/fail; procedure text does not.
+No screenshots exist for headless checks. Raw player/world saves and private comparison SNBT are excluded.
 
 ## Reused original evidence
 
-`previous-green/` preserves the prior artifact bytes. The twelve existing visual scenarios were not rerun.
-Original run: https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46515033047
-Original commit: `{pins['candidate']['commit']}`. Headless unit/GameTests have logs/results and no screenshot.
-Those older captures use the original development runtime and synthetic recipe fixtures; they do not prove the new packaged-fixture scenarios.
+reused-evidence/ preserves all bytes of artifact 15581998782 from {prior_run}.
+Its sixteen screenshots and associated logs/results were not rerun. Original indexes are retained, and the top-level
+JSON maps each PNG to its actual run, commit and scope. Twelve original development-client scenarios retain their
+synthetic-fixture scope. Three real-recipe captures came from run 46834589675, which later failed a separate reconnect
+assertion; the fourth real-recipe capture and passing reconnect evidence came from run 46835542847.
 
-## Scope and exclusions
+## Compatibility boundary
 
-{pins['scope']}. Versions and source URLs are in `current/dependencies.json`.
-Uses original published furniture recipes, FastBench/Placebo, EMI/JEI, Architectury and functional EMI layout settings derived from that public archive.
-This is not the full pack, a live dependency audit, Jail/Storage admission proof, or permission to remove Polymorph.
-Visual Workbench, other workstation menus, full live recipe restrictions and other viewer add-ons are outside this runtime.
-No saves, player data, third-party JARs, extracted artwork/audio, private pack material or credentials are included.
-Credits: Another Furniture (crispytwig/Starfish Studios), Let’s Do Furniture (satisfy, berksire, cph101), EMI (Emi), JEI (mezz), Architectury (shedaniel), FastBench/Placebo (Shadows_of_Fire).
-""")
-print("Consolidated evidence", len(files), "files; reused", len(previous_pngs), "original screenshots")
+{pins['scope']}. Minecraft 1.21.1, NeoForge 21.1.249, Java 21; exact pins in current/dependencies.json.
+This is an ordinary crafting persistence check, not Jail/Storage admission certification or Polymorph removal clearance.
+No exact newly approved Jail/Storage runtime was available. No custody/admission safeguard, production class, dependency
+version, TEST/live system, or default branch is changed. No private pack material or third-party binaries are included.
+Credits: Another Furniture (crispytwig/Starfish Studios), Let's Do Furniture (satisfy, berksire, cph101), EMI (Emi),
+JEI (mezz), Architectury (shedaniel), FastBench/Placebo (Shadows_of_Fire).
+''')
+print('Consolidated evidence', len(files), 'files; reused', len(old_pngs), 'original screenshots; phase results', phase_results)

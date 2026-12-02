@@ -87,9 +87,40 @@ three real-recipe PNGs. The overall run failed later at its inventory-only
 reconnect accounting assertion. Its captures prove their recorded scenarios,
 not successful reconnect. The exact candidate JAR was unchanged.
 
-The continuation runs reconnect only. It checks ingredients in inventory plus
+The earlier continuation ran reconnect only. It checks ingredients in inventory plus
 nearby dropped item entities, records both pre-disconnect and post-reconnect counts,
 then resets only the disposable fixture before testing viewer refill, stale-session
 rejection and a fresh selected craft. It reuses those three original captures and
 all twelve older captures. Its actual outcome is in the current run and JSON
 reports; none of these test-harness changes changes production behavior.
+
+
+## December 2 ordinary-crafting persistence continuation
+
+The reconnect continuation passed in run [46835542847](https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46835542847),
+verification commit `dae4dcb858b7c4dbf3422d01cc9cf8c93a88d00e`.
+No newly approved exact Jail/Storage fixture was available, so this continuation
+uses the authorized ordinary-crafting fallback and the same public dependency
+subset. It preserves the exact successful production JAR. No custody/admission
+safeguards are changed or bypassed.
+
+The new case closes a native table with a nondefault original curtain recipe
+selected, gracefully stops the dedicated server, and starts fresh client/server
+processes on the same saved disposable world. Before changing the restored
+inventory, the probe compares exact saved item/count/component data, attachment
+presence/content, and persistent data. Its private comparison snapshot stays on
+the runner and is excluded from evidence, along with every player/world save.
+
+After restart the probe opens the existing workbench without resetting the world
+or giving fresh inputs. Native EMI fill must use the saved ingredients and show
+the recipe manager's default instead of the old nondefault choice. A fresh native
+selection/craft then checks exact output and ingredient consumption, including
+closing with the crafted stack on the cursor and returning it exactly once.
+
+Only this restart case runs. The original sixteen screenshots, completed recipe
+checks, and reconnect evidence are downloaded and preserved byte-for-byte in one
+named evidence artifact. Three new framebuffer captures are planned: selected
+before restart, fresh default after restart, and crafted output after restart.
+The current run and phase JSON reports determine what actually passed; procedure
+text alone is not evidence of success. This does not certify exact full-pack or
+Jail/Storage compatibility, modded workstations, or Polymorph removability.

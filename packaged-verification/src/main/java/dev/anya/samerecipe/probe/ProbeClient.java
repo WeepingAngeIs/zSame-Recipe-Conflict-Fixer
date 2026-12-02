@@ -51,6 +51,7 @@ public final class ProbeClient {
     private static String queuedCapture;
     private static ClientRecipePicker.View oldView;
     private static ResourceLocation postReconnectDefault;
+    private static ResourceLocation restartChoice;
 
     @SubscribeEvent public static void pre(RenderFrameEvent.Pre e) {
         if (Boolean.getBoolean("samerecipe.focusedProbe") && initialized && !finished) mc().getToasts().clear();
@@ -89,6 +90,7 @@ public final class ProbeClient {
     }
 
     private static void sequence() {
+        if (RestartProbe.enabled()) { restartSequence(); return; }
         boolean reconnectOnly = Boolean.getBoolean("samerecipe.probeReconnectOnly");
         add("connect exact packaged candidate", () -> mc().getOverlay() == null && mc().screen != null, () -> {
             ProbeMod.provenance();
@@ -164,6 +166,59 @@ public final class ProbeClient {
         add("server verifies post-reconnect craft", () -> frames > 15, () -> command(9));
         add("save server evidence", () -> reply(9), () -> command(10));
         add("save client evidence", () -> reply(10) && screenshotDone, () -> finish(true, null));
+    }
+
+    private static void restartSequence() {
+        boolean before = RestartProbe.phase().equals("before");
+        add("connect packaged candidate for restart " + RestartProbe.phase(),
+                () -> mc().getOverlay() == null && mc().screen != null, () -> {
+                    ProbeMod.provenance();
+                    require(ModList.get().isLoaded("jei") && ModList.get().isLoaded("emi"), "Both exact viewers required");
+                    require(ClientRecipePicker.view().isEmpty(), "Fresh client started with a persisted chooser");
+                    connect();
+                });
+        add(before ? "prepare only initial restart fixture" : "inspect saved inventory before any mutation",
+                () -> mc().player != null && frames > 10, () -> command(before ? 20 : 25));
+        add("open original recipe for restart " + RestartProbe.phase(),
+                () -> readyEmpty(before ? 20 : 25) && indexed(), () -> show(ProbeMod.LETS_DO));
+        add("native viewer fill for restart " + RestartProbe.phase(),
+                () -> recipeScreen() && frames > 15, ProbeClient::clickFill);
+        add(before ? "observe manager default before selection" : "verify fresh default after actual server restart",
+                ProbeClient::readyChoices, () -> {
+                    restartChoice = RestartProbe.opposite(view().selectedId());
+                    command(before ? 21 : 26);
+                });
+        add("expand restart chooser", () -> reply(before ? 21 : 26), ProbeClient::expand);
+        if (!before) {
+            add("capture fresh default after server restart", ProbeClient::expanded, () -> {
+                output(view().selectedId(), view().selectedId().equals(ProbeMod.ANOTHER) ? 3 : 4);
+                checkLayout(); move(20, 150); capture("06-server-restart-fresh-default.png");
+            });
+        }
+        add("native nondefault selection for restart " + RestartProbe.phase(),
+                () -> expanded() && screenshotDone, () -> choose(restartChoice));
+        if (before) {
+            add("server verifies nondefault before restart", () -> selected(restartChoice), () -> command(22));
+            add("capture nondefault before graceful restart", () -> reply(22), () -> {
+                output(restartChoice, restartChoice.equals(ProbeMod.ANOTHER) ? 3 : 4);
+                checkLayout(); move(20, 150); capture("05-server-restart-selected-before.png");
+            });
+            add("native Escape collapses chooser", () -> screenshotDone, () -> x11("key", "Escape"));
+            add("native Escape closes table before restart", () -> readyChoices() && !view().expanded(),
+                    () -> x11("key", "Escape"));
+            add("verify native close then save restart baseline", () -> mc().screen == null && frames > 15,
+                    () -> { require(ClientRecipePicker.view().isEmpty(), "Closed chooser survived"); command(24); });
+            add("finish before phase then allow graceful server save", () -> reply(24), () -> finish(true, null));
+        } else {
+            add("native fresh result pickup after restart", () -> selected(restartChoice), ProbeClient::clickResult);
+            add("server checks exact restored-input craft", () -> frames > 15, () -> command(27));
+            add("capture actual post-restart crafted output", () -> reply(27), () -> {
+                move(20, 150); capture("07-server-restart-crafted-output.png");
+            });
+            add("native close returns crafted cursor stack", () -> screenshotDone, () -> x11("key", "Escape"));
+            add("verify cursor conservation after close", () -> mc().screen == null && frames > 15, () -> command(28));
+            add("finish new persistence case", () -> reply(28), () -> finish(true, null));
+        }
     }
 
     private static void add(String n, BooleanSupplier r, Runnable a) { STEPS.add(new Step(n, r, a)); }
@@ -292,11 +347,14 @@ public final class ProbeClient {
             var report = new LinkedHashMap<String, Object>(ProbeMod.provenance());
             report.put("passed", passed); report.put("realDedicatedConnection", true);
             report.put("reconnectOnly", Boolean.getBoolean("samerecipe.probeReconnectOnly"));
+            report.put("probeCase", System.getProperty("samerecipe.probeCase", "reconnect"));
+            report.put("phase", RestartProbe.phase());
             report.put("nativeInput", "xdotool XTest -> Xvfb -> GLFW -> Minecraft/EMI screen handlers");
             report.put("checks", List.copyOf(CHECKS)); report.put("screenshots", List.copyOf(CAPTURES));
             report.put("lastStep", index < STEPS.size() ? STEPS.get(index).name() : "complete");
             if (failure != null) report.put("failure", failure.toString());
-            Files.writeString(mc().gameDirectory.toPath().resolve("client-results.json"),
+            String reportName = RestartProbe.enabled() ? "client-results-" + RestartProbe.phase() + ".json" : "client-results.json";
+            Files.writeString(mc().gameDirectory.toPath().resolve(reportName),
                     new GsonBuilder().setPrettyPrinting().create().toJson(report));
             System.out.println(passed ? "SAMERECIPE_FOCUSED_PASS" : "SAMERECIPE_FOCUSED_FAIL");
             mc().stop();
