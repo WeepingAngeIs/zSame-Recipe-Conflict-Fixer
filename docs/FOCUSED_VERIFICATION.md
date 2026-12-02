@@ -124,3 +124,29 @@ before restart, fresh default after restart, and crafted output after restart.
 The current run and phase JSON reports determine what actually passed; procedure
 text alone is not evidence of success. This does not certify exact full-pack or
 Jail/Storage compatibility, modded workstations, or Polymorph removability.
+
+
+### Restart execution and evidence-only correction
+
+Run [46934649748](https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46934649748)
+used probe commit `132cb5e2cacc7bb47caa41bec071517b58251816` and the unchanged
+production candidate. Both client phases and both server phases passed. The
+original three screenshots were captured in that run. Observations showed eight
+sticks and sixteen wool preserved across a real graceful server restart, exact
+saved inventory equality, unchanged saved attachments and persistent data,
+manager-default selection instead of the old nondefault selection, and a fresh
+four-curtain craft consuming two sticks and four wool. Closing with that crafted
+stack on the cursor returned exactly four curtains to the inventory.
+
+The overall run failed only in its final log-location assertion: the probe's
+stdout shutdown marker is in `probe-before.log` / `probe-after.log`, not in the
+Minecraft `logs/latest-*.log` files. Both stdout logs contain the markers and
+successful process exits; both Minecraft logs contain the normal all-dimensions
+saved messages. The driver now checks those respective sources.
+
+The follow-up workflow audits the retained, hashed artifact from that run. It
+launches no client/server and rebuilds no candidate or probe. It preserves all
+nineteen original captures with their actual gameplay run/commit and produces an
+explicitly headless audit result. This avoids rerunning passed native scenarios.
+The source run remains correctly labelled as an overall failure; a successful
+follow-up audit is not described as a new in-game execution.

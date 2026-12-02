@@ -58,7 +58,8 @@ assert after['observations']['previousServerBoot'] == before['serverBoot']
 assert after['observations']['savedInventoryExactMatch']
 assert (s/'world/level.dat').is_file() and len(list((s/'world/playerdata').glob('*.dat'))) == 1
 for phase in ('before','after'):
-    assert f'SAMERECIPE_RESTART_GRACEFUL_STOP {phase}' in (s/f'logs/latest-{phase}.log').read_text()
+    assert f'SAMERECIPE_RESTART_GRACEFUL_STOP {phase}' in (s/f'probe-{phase}.log').read_text()
+    assert 'All dimensions are saved' in (s/f'logs/latest-{phase}.log').read_text()
 report={'passed':True, 'case':'ordinary conflict selection across graceful dedicated server restart',
     'serverProcesses':2, 'clientProcesses':2, 'sameDisposableWorld':True,
     'savedWorldAndSingleFixturePlayerPresent':True, 'candidateJarSha256':before['candidateJarSha256'],

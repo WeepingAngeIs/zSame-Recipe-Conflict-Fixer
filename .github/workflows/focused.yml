@@ -1,4 +1,4 @@
-name: Focused packaged crafting persistence verification
+name: Focused packaged crafting evidence audit
 on:
   push:
     branches: ['codex/menu-scoped-chooser']
@@ -20,46 +20,19 @@ concurrency:
 jobs:
   focused:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    env:
-      CI: 'true'
-      LIBGL_ALWAYS_SOFTWARE: 'true'
-      ALSOFT_DRIVERS: 'null'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Install native input utility on disposable hosted runner
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xdotool
-      - name: Reuse exact previously green candidate
+      - name: Reuse completed restart gameplay and all nineteen original captures
         uses: actions/download-artifact@v4
         with:
-          name: samerecipe-test-jar-a6253107c507151b25e42be0626caee0692a0695
-          run-id: 46515033047
+          name: samerecipe-focused-evidence-132cb5e2cacc7bb47caa41bec071517b58251816
+          run-id: 46934649748
           github-token: ${{ github.token }}
-          path: incoming-candidate
-      - name: Reuse all sixteen original captures and reports
-        uses: actions/download-artifact@v4
-        with:
-          name: samerecipe-focused-evidence-dae4dcb858b7c4dbf3422d01cc9cf8c93a88d00e
-          run-id: 46835542847
-          github-token: ${{ github.token }}
-          path: incoming-previous
-      - name: Prepare rights-cleared public runtime subset
-        run: python3 scripts/focused_prepare.py
-      - name: Compile disposable probe only
-        run: ./gradlew --no-daemon -p packaged-verification compileJava
-      - name: Native crafting selection across an actual graceful server restart
-        run: bash scripts/focused_restart.sh
-      - name: Consolidate original evidence without rerunning old scenarios
-        if: always()
-        run: python3 scripts/focused_collect.py
-      - name: Upload one named evidence artifact
+          path: completed-restart
+      - name: Validate corrected shutdown evidence without rerunning Minecraft
+        run: python3 scripts/focused_restart_audit.py
+      - name: Upload one named original-evidence artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
