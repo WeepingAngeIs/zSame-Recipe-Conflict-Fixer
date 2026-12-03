@@ -171,3 +171,29 @@ The prior nineteen captures and their original run/commit scopes are retained in
 one named evidence artifact. The old full matrix, normal-size interaction,
 reconnect and restart cases are not rerun. Production classes, vanilla screens,
 Jail/Storage safeguards and installed environments remain unchanged.
+
+## Native last-input removal and replacement
+
+The packaged compact-overflow case passed in run
+[46940651454](https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46940651454),
+probe commit `bb5e3c38bcb0cc36ddf4417461c8e2a5ea75f20e`. Its two original captures
+and all nineteen earlier captures are reused. That case consumed its input;
+it did not natively remove an uncrafted input and insert a different conflicting
+ingredient in the same open menu. Earlier development tests cover stale packets
+and server-driven input changes, with their original scope retained.
+
+The next focused case uses the exact same beta.1 JAR and approved dependency
+pins. It reuses only the original `conflict_a`, `conflict_b`, `tag_a`, `tag_b`
+recipes and their blue-ingredient tag; all five original files are hash-pinned.
+Native mouse input fills one echo shard, selects the actual nondefault output,
+removes the last shard and returns it to inventory, then inserts one lapis into
+the same grid. The server checks the empty result/choices, advancing revisions,
+unchanged menu/session, fresh matching candidate set and new manager default.
+A fresh native selection and craft must yield exactly two blue concrete while
+preserving the removed echo shard. No grid is modified by the probe after setup.
+
+Three original captures record first selection, cleared grid, and new conflict
+on the ordinary crafting screen at 640x480 GUI scale 2. Current JSON reports
+and the actual hosted run establish pass/fail. Only this input transition runs;
+the compact overflow, prior matrix, reconnect and restart cases are retained
+without reruns. No Jail/Storage fixture or safeguard is involved.

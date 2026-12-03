@@ -44,3 +44,14 @@ if (providers.gradleProperty('probeCase').getOrElse('restart') == 'compact-overf
         }
     }
 }
+if (providers.gradleProperty('probeCase').getOrElse('restart') == 'input-replacement') {
+    tasks.named('processResources') {
+        from('../src/gametest/resources') {
+            include 'data/samerecipe_test/recipe/conflict_a.json'
+            include 'data/samerecipe_test/recipe/conflict_b.json'
+            include 'data/samerecipe_test/recipe/tag_a.json'
+            include 'data/samerecipe_test/recipe/tag_b.json'
+            include 'data/samerecipe_test/tags/item/blue_ingredients.json'
+        }
+    }
+}

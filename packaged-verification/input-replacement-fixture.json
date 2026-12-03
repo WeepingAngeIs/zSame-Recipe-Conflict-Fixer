@@ -1,0 +1,39 @@
+{
+  "sourceCommit": "a6253107c507151b25e42be0626caee0692a0695",
+  "sourceRun": 46515033047,
+  "scope": "Unchanged approved ordinary-item synthetic conflict/tag recipes; one continuous native workbench input replacement; no private pack rules",
+  "firstIngredient": "minecraft:echo_shard",
+  "replacementIngredient": "minecraft:lapis_lazuli",
+  "framebuffer": [
+    640,
+    480
+  ],
+  "guiScale": 2,
+  "files": [
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/conflict_a.json",
+      "bytes": 205,
+      "sha256": "1e3e5f2b54132279ce39781d8e94fb8e079492ea3c166a0645c57555d18f0227"
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/conflict_b.json",
+      "bytes": 205,
+      "sha256": "3ac4116ac9d6d7165163a50d74f7103ae0adc6b08feef3eac5a265e37d6106ec"
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/tag_a.json",
+      "bytes": 218,
+      "sha256": "9ea14038eab088378b45d494da1d4d97cedfabec3e76336167422b62c9f71f55"
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/recipe/tag_b.json",
+      "bytes": 213,
+      "sha256": "bc555fe5cdc1942bd1a1f04341fe5c616c02ecb1dd8c1bd6b3a09afe48976162"
+    },
+    {
+      "path": "src/gametest/resources/data/samerecipe_test/tags/item/blue_ingredients.json",
+      "bytes": 75,
+      "sha256": "2a19d1dbaaedb6c3d214602498b11f7e9c94a7cee150baf27633a871f6178416"
+    }
+  ]
+}

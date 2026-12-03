@@ -54,6 +54,8 @@ public final class ProbeClient {
     private static ClientRecipePicker.View oldView;
     private static ResourceLocation postReconnectDefault;
     private static ResourceLocation restartChoice;
+    private static ResourceLocation replacementFirstChoice;
+    private static ClientRecipePicker.View replacementInitial, replacementEmpty;
 
     @SubscribeEvent public static void pre(RenderFrameEvent.Pre e) {
         if (Boolean.getBoolean("samerecipe.focusedProbe") && initialized && !finished) mc().getToasts().clear();
@@ -92,6 +94,7 @@ public final class ProbeClient {
     }
 
     private static void sequence() {
+        if (InputReplacementProbe.enabled()) { inputReplacementSequence(); return; }
         if (CompactProbe.enabled()) { compactSequence(); return; }
         if (RestartProbe.enabled()) { restartSequence(); return; }
         boolean reconnectOnly = Boolean.getBoolean("samerecipe.probeReconnectOnly");
@@ -169,6 +172,105 @@ public final class ProbeClient {
         add("server verifies post-reconnect craft", () -> frames > 15, () -> command(9));
         add("save server evidence", () -> reply(9), () -> command(10));
         add("save client evidence", () -> reply(10) && screenshotDone, () -> finish(true, null));
+    }
+
+    private static void inputReplacementSequence() {
+        add("connect exact packaged beta.1 for one native input replacement", () -> mc().getOverlay() == null && mc().screen != null, () -> {
+            ProbeMod.provenance();
+            require(mc().getWindow().getWidth() == 640 && mc().getWindow().getHeight() == 480
+                    && mc().getWindow().getGuiScale() == 2, "Expected approved compact viewport");
+            connect();
+        });
+        add("prepare one native workbench and two approved ordinary ingredients", () -> mc().player != null && frames > 10, () -> command(50));
+        add("native pickup of echo shard", () -> readyEmpty(50), () -> clickSlot(10));
+        add("native echo shard deposit into crafting grid", () -> frames > 5
+                && mc().player.containerMenu.getCarried().is(Items.ECHO_SHARD), () -> clickSlot(1));
+        add("record first conflict before alternate choice", ProbeClient::replacementFirstReady, () -> {
+            replacementInitial = view();
+            replacementFirstChoice = InputReplacementProbe.opposite(view().selectedId());
+            command(51);
+        });
+        add("expand first input chooser if needed", () -> reply(51) && replacementFirstReady(), () -> {
+            if (!view().expanded()) click(ClientRecipePicker.layout().orElseThrow().trigger());
+        });
+        add("native choose nondefault echo output", () -> replacementFirstReady() && view().expanded(),
+                () -> chooseInputFixture(replacementFirstChoice));
+        add("server verifies actual alternate choice", () -> replacementFirstReady()
+                && view().selectedId().equals(replacementFirstChoice), () -> command(52));
+        add("capture original selected echo output", () -> reply(52) && replacementFirstReady(), () -> {
+            var result = mc().player.containerMenu.getSlot(0).getItem();
+            boolean diamond = replacementFirstChoice.equals(InputReplacementProbe.FIRST_A);
+            require(result.is(diamond ? Items.DIAMOND : Items.EMERALD) && result.getCount() == (diamond ? 2 : 3),
+                    "Client first result differs from acknowledged nondefault choice");
+            CHECKS.add("Native first choice is nondefault and its normal result matches before any craft");
+            move(12, 12); capture("10-packaged-input-replacement-first-choice.png");
+        });
+        add("native remove the last echo shard from grid", () -> screenshotDone, () -> clickSlot(1));
+        add("observe cleared result then native return echo shard", () -> replacementEmptyReady()
+                && mc().player.containerMenu.getCarried().is(Items.ECHO_SHARD), () -> clickSlot(10));
+        add("server checks empty grid and intact ingredients", () -> replacementEmptyReady()
+                && mc().player.containerMenu.getCarried().isEmpty(), () -> command(53));
+        add("capture empty grid without stale result or chooser", () -> reply(53) && replacementEmptyReady(), () -> {
+            replacementEmpty = view();
+            require(view().menuId() == replacementInitial.menuId() && view().sessionId() == replacementInitial.sessionId()
+                    && view().revision() > replacementInitial.revision() && !view().visible(), "Empty grid retained or reopened chooser state");
+            CHECKS.add("Removing the last input clears the client result and chooser in the same menu session");
+            move(12, 12); capture("11-packaged-input-replacement-empty-grid.png");
+        });
+        add("native pickup of different conflicting ingredient", () -> screenshotDone, () -> clickSlot(11));
+        add("native lapis deposit into same crafting cell", () -> frames > 5
+                && mc().player.containerMenu.getCarried().is(Items.LAPIS_LAZULI), () -> clickSlot(1));
+        add("check replacement default before another selection", ProbeClient::replacementSecondReady, () -> {
+            require(view().menuId() == replacementInitial.menuId() && view().sessionId() == replacementInitial.sessionId()
+                    && view().revision() > replacementEmpty.revision(), "Replacement reused old revision or reopened menu");
+            var result = mc().player.containerMenu.getSlot(0).getItem();
+            require(!result.isEmpty() && !result.is(Items.DIAMOND) && !result.is(Items.EMERALD), "Old normal result survived new ingredient");
+            command(54);
+        });
+        add("expand replacement chooser if needed", () -> reply(54) && replacementSecondReady(), () -> {
+            if (!view().expanded()) click(ClientRecipePicker.layout().orElseThrow().trigger());
+        });
+        add("native choose approved replacement output", () -> replacementSecondReady() && view().expanded(),
+                () -> chooseInputFixture(InputReplacementProbe.SECOND_B));
+        add("server confirms fresh replacement choice", () -> replacementSecondReady()
+                && InputReplacementProbe.SECOND_B.equals(view().selectedId()), () -> command(55));
+        add("capture new conflict and matching concrete result", () -> reply(55) && replacementSecondReady(), () -> {
+            var result = mc().player.containerMenu.getSlot(0).getItem();
+            require(result.is(Items.BLUE_CONCRETE) && result.getCount() == 2, "Client replacement output mismatch");
+            checkLayout();
+            CHECKS.add("Different native ingredient has only its current candidates; fresh blue-concrete choice matches the normal result");
+            move(12, 12); capture("12-packaged-input-replacement-new-conflict.png");
+        });
+        add("native craft from replacement ingredient", () -> screenshotDone, ProbeClient::clickResult);
+        add("native deposit replacement craft into inventory", () -> frames > 15
+                && mc().player.containerMenu.getCarried().is(Items.BLUE_CONCRETE)
+                && mc().player.containerMenu.getCarried().getCount() == 2, () -> clickSlot(11));
+        add("server checks exact retained input and delivered output", () -> frames > 15
+                && mc().player.containerMenu.getCarried().isEmpty(), () -> command(56));
+        add("finish only native input replacement case", () -> reply(56) && screenshotDone, () -> finish(true, null));
+    }
+
+    private static boolean replacementReady() {
+        return mc().screen != null && mc().screen.getClass() == CraftingScreen.class && frames > 5
+                && ClientRecipePicker.view().filter(v -> !v.pending() && !v.stale()).isPresent();
+    }
+    private static boolean replacementFirstReady() {
+        return replacementReady() && view().choices().size() == 2
+                && view().choices().containsAll(List.of(InputReplacementProbe.FIRST_A, InputReplacementProbe.FIRST_B));
+    }
+    private static boolean replacementEmptyReady() {
+        return replacementReady() && view().choices().isEmpty() && view().selectedId() == null
+                && mc().player.containerMenu.getSlot(0).getItem().isEmpty();
+    }
+    private static boolean replacementSecondReady() {
+        return replacementReady() && view().choices().containsAll(List.of(InputReplacementProbe.SECOND_A, InputReplacementProbe.SECOND_B))
+                && !view().choices().contains(InputReplacementProbe.FIRST_A) && !view().choices().contains(InputReplacementProbe.FIRST_B);
+    }
+    private static void chooseInputFixture(ResourceLocation id) {
+        var layout = ClientRecipePicker.layout().orElseThrow();
+        int index = view().choices().indexOf(id) - view().firstVisible();
+        require(view().expanded() && index >= 0 && index < layout.slots().size(), "Approved ordinary choice is not visible " + id);
+        click(layout.slots().get(index));
     }
 
     private static void compactSequence() {

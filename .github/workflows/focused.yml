@@ -1,4 +1,4 @@
-name: Focused packaged compact overflow verification
+name: Focused packaged native input replacement verification
 on:
   push:
     branches: ['codex/menu-scoped-chooser']
@@ -43,22 +43,22 @@ jobs:
           run-id: 46515033047
           github-token: ${{ github.token }}
           path: incoming-candidate
-      - name: Reuse all nineteen original captures and completed results
+      - name: Reuse all twenty-one original captures and completed results
         uses: actions/download-artifact@v4
         with:
-          name: samerecipe-focused-evidence-ee66cafd52ae2d7e89e1b2db462e5788b217e8b2
-          run-id: 46935013439
+          name: samerecipe-focused-evidence-bb5e3c38bcb0cc36ddf4417461c8e2a5ea75f20e
+          run-id: 46940651454
           github-token: ${{ github.token }}
           path: incoming-previous
       - name: Validate unchanged approved ordinary recipes and exact runtime inputs
-        run: python3 scripts/focused_compact_prepare.py
-      - name: Compile only disposable compact probe
-        run: ./gradlew --no-daemon -p packaged-verification -PprobeCase=compact-overflow compileJava
-      - name: Native compact overflow selection and exact normal craft
-        run: bash scripts/focused_compact.sh
+        run: python3 scripts/focused_replace_prepare.py
+      - name: Compile only disposable input-replacement probe
+        run: ./gradlew --no-daemon -p packaged-verification -PprobeCase=input-replacement compileJava
+      - name: Native alternate choice then last-input removal and new conflicting input
+        run: bash scripts/focused_replace.sh
       - name: Consolidate new originals with existing evidence without reruns
         if: always()
-        run: python3 scripts/focused_compact_collect.py
+        run: python3 scripts/focused_replace_collect.py
       - name: Upload one named original-evidence artifact
         if: always()
         uses: actions/upload-artifact@v4
