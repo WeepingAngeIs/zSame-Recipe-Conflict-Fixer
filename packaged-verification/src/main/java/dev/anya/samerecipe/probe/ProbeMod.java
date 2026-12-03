@@ -53,6 +53,7 @@ public final class ProbeMod {
         NeoForge.EVENT_BUS.addListener(CompactProbe::tick);
         NeoForge.EVENT_BUS.addListener(InputReplacementProbe::tick);
         NeoForge.EVENT_BUS.addListener(ShiftCraftProbe::tick);
+        NeoForge.EVENT_BUS.addListener(CapacityShiftProbe::tick);
     }
 
     private static void register(RegisterPayloadHandlersEvent event) {
@@ -158,7 +159,8 @@ public final class ProbeMod {
                     OBSERVATIONS.put("beforeDisconnect", before);
                 }
                 default -> {
-                    if (ShiftCraftProbe.enabled()) ShiftCraftProbe.execute(p, action);
+                    if (CapacityShiftProbe.enabled()) CapacityShiftProbe.execute(p, action);
+                    else if (ShiftCraftProbe.enabled()) ShiftCraftProbe.execute(p, action);
                     else if (InputReplacementProbe.enabled()) InputReplacementProbe.execute(p, action);
                     else if (CompactProbe.enabled()) CompactProbe.execute(p, action);
                     else RestartProbe.execute(p, action);

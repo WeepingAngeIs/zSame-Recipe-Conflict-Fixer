@@ -25,6 +25,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -58,6 +59,8 @@ public final class ProbeClient {
     private static ClientRecipePicker.View replacementInitial, replacementEmpty;
     private static ResourceLocation shiftChoice;
     private static ClientRecipePicker.View shiftInitial;
+    private static ResourceLocation capacityChoice;
+    private static ClientRecipePicker.View capacityInitial;
 
     @SubscribeEvent public static void pre(RenderFrameEvent.Pre e) {
         if (Boolean.getBoolean("samerecipe.focusedProbe") && initialized && !finished) mc().getToasts().clear();
@@ -96,6 +99,7 @@ public final class ProbeClient {
     }
 
     private static void sequence() {
+        if (CapacityShiftProbe.enabled()) { capacityShiftSequence(); return; }
         if (ShiftCraftProbe.enabled()) { shiftCraftSequence(); return; }
         if (InputReplacementProbe.enabled()) { inputReplacementSequence(); return; }
         if (CompactProbe.enabled()) { compactSequence(); return; }
@@ -308,6 +312,66 @@ public final class ProbeClient {
             move(12, 12); capture("14-packaged-alternate-shift-after.png");
         });
         add("finish only the native alternate Shift-click case", () -> screenshotDone, () -> finish(true, null));
+    }
+
+    private static void capacityShiftSequence() {
+        add("connect exact packaged beta.1 for one-batch capacity", () -> mc().getOverlay() == null && mc().screen != null, () -> {
+            ProbeMod.provenance();
+            require(ModList.get().isLoaded("jei") && ModList.get().isLoaded("emi"), "Approved viewers must load");
+            require(mc().getWindow().getWidth() == 640 && mc().getWindow().getHeight() == 480
+                    && mc().getWindow().getGuiScale() == 2, "Expected 640x480 framebuffer and GUI scale 2");
+            connect();
+        });
+        add("prepare ordinary occupied inventory with room for one batch", () -> mc().player != null && frames > 10, () -> command(70));
+        add("native right-click splits sixteen echo shards", () -> readyEmpty(70), () -> rightClickSlot(10));
+        add("native deposit of eight split shards into grid", () -> frames > 5
+                && mc().player.containerMenu.getCarried().is(Items.ECHO_SHARD)
+                && mc().player.containerMenu.getCarried().getCount() == CapacityShiftProbe.GRID_INPUTS, () -> clickSlot(1));
+        add("server records current default and one-batch capacity", ProbeClient::replacementFirstReady, () -> {
+            capacityInitial = view(); capacityChoice = InputReplacementProbe.opposite(view().selectedId()); command(71);
+        });
+        add("expand capacity chooser if needed", () -> reply(71) && replacementFirstReady(), () -> {
+            if (!view().expanded()) click(ClientRecipePicker.layout().orElseThrow().trigger());
+        });
+        add("native choose nondefault output at capacity boundary", () -> replacementFirstReady() && view().expanded(),
+                () -> chooseInputFixture(capacityChoice));
+        add("server acknowledges chosen result before limited Shift-click", () -> replacementFirstReady()
+                && capacityChoice.equals(view().selectedId()) && view().revision() > capacityInitial.revision(), () -> command(72));
+        add("capture selected output with room for exactly one batch", () -> reply(72) && replacementFirstReady(), () -> {
+            require(!capacityChoice.equals(capacityInitial.selectedId()), "Selected capacity output was already the initial result");
+            checkLayout(); CHECKS.add("Native alternate choice is acknowledged with eight crafting inputs and exactly one output batch of room");
+            move(12, 12); capture("15-packaged-shift-capacity-before.png");
+        });
+        add("hold native Shift for capacity-limited craft", () -> screenshotDone, () -> x11("keydown", "Shift_L"));
+        add("native Shift-click once with one output batch of room", () -> frames > 3 && net.minecraft.client.gui.screens.Screen.hasShiftDown(), () -> {
+            CHECKS.add("Minecraft sees the native Shift key held at the single capacity-limited result click");
+            clickResult();
+        });
+        add("release native Shift after limited result click", () -> frames > 3, () -> x11("keyup", "Shift_L"));
+        add("capture actual inventory and inputs after limited Shift-click", () -> frames > 15 && replacementReady()
+                && !net.minecraft.client.gui.screens.Screen.hasShiftDown(), () -> {
+            move(12, 12); capture("16-packaged-shift-capacity-after.png");
+        });
+        add("server checks one craft and conserved remaining inputs", () -> screenshotDone && frames > 5, () -> command(73));
+        add("client verifies exact inventory and still-valid selected result", () -> reply(73) && replacementFirstReady(), () -> {
+            boolean diamond = capacityChoice.equals(InputReplacementProbe.FIRST_A);
+            for (int i = 0; i < mc().player.getInventory().getContainerSize(); i++) {
+                ItemStack expected = i >= 36 ? ItemStack.EMPTY : new ItemStack(Items.COBBLESTONE, 64);
+                if (i == 9) expected = new ItemStack(Items.ECHO_SHARD, CapacityShiftProbe.RESERVE_INPUTS);
+                if (i == 10) expected = new ItemStack(Items.EMERALD, diamond ? 61 : 64);
+                if (i == 11) expected = new ItemStack(Items.DIAMOND, diamond ? 64 : 62);
+                require(ItemStack.matches(expected, mc().player.getInventory().getItem(i)), "Client capacity inventory mismatch at " + i);
+            }
+            var input = mc().player.containerMenu.getSlot(1).getItem();
+            var output = mc().player.containerMenu.getSlot(0).getItem();
+            require(input.is(Items.ECHO_SHARD) && input.getCount() == CapacityShiftProbe.GRID_INPUTS - 1
+                    && output.is(diamond ? Items.DIAMOND : Items.EMERALD) && output.getCount() == (diamond ? 2 : 3)
+                    && mc().player.containerMenu.getCarried().isEmpty(), "Client capacity result/input/cursor differs");
+            require(view().menuId() == capacityInitial.menuId() && view().sessionId() == capacityInitial.sessionId()
+                    && capacityChoice.equals(view().selectedId()), "Capacity stop changed menu or chosen recipe");
+            CHECKS.add("Client confirms exactly one chosen batch added, seven crafting inputs retained, all other stacks unchanged and correct preview");
+        });
+        add("finish only the one-batch capacity case", () -> screenshotDone, () -> finish(true, null));
     }
 
     private static boolean replacementReady() {
@@ -526,6 +590,13 @@ public final class ProbeClient {
     private static void clickResult() {
         var s = (AbstractContainerScreen<?>) mc().screen; var slot = s.getMenu().getSlot(0);
         nativeClick(s.getGuiLeft() + slot.x + 8, s.getGuiTop() + slot.y + 8);
+    }
+    private static void rightClickSlot(int slotIndex) {
+        var s = (AbstractContainerScreen<?>) mc().screen; var slot = s.getMenu().getSlot(slotIndex);
+        int x = s.getGuiLeft() + slot.x + 8, y = s.getGuiTop() + slot.y + 8;
+        NATIVE_CLICKS.add(Map.of("step", STEPS.get(index).name(), "guiX", x, "guiY", y, "button", "right",
+                "frame", totalFrames, "screen", mc().screen.getClass().getName()));
+        move(x, y); x11("click", "3");
     }
     private static void click(PickerLayout.Rect r) { nativeClick(r.centerX(), r.centerY()); }
     private static void nativeClick(int x, int y) {

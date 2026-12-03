@@ -1,5 +1,19 @@
 # Focused packaged verification
 
+## Capacity for one selected output batch
+
+The `shift-capacity` continuation uses the unchanged packaged beta.1 and approved
+ordinary echo-shard conflicts. It reuses run 47045169495 and all 26 original
+captures; ample-space Shift-click and prior full-inventory checks are not rerun.
+The new case fills every output inventory slot, leaving exactly one batch of
+merge space for each conflict output. Native right-click splits sixteen shards,
+then deposits eight in the grid while eight remain in the occupied inventory slot.
+After a native nondefault choice and one Shift-click, the server must observe
+only one chosen output batch added, seven grid inputs retained, eight reserve
+inputs unchanged, no changed unrelated stacks/components and no drops. Two
+original compact captures and client/server reports record the actual outcome.
+No production, recipe, dependency or Jail/Storage changes are made.
+
 ## Native alternate-output Shift-click continuation
 
 The retained packaged run 46834589675 already passed four-batch curtain Shift-click

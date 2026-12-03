@@ -44,7 +44,7 @@ if (providers.gradleProperty('probeCase').getOrElse('restart') == 'compact-overf
         }
     }
 }
-if (providers.gradleProperty('probeCase').getOrElse('restart') in ['input-replacement', 'alternate-shift-craft']) {
+if (providers.gradleProperty('probeCase').getOrElse('restart') in ['input-replacement', 'alternate-shift-craft', 'shift-capacity']) {
     tasks.named('processResources') {
         from('../src/gametest/resources') {
             include 'data/samerecipe_test/recipe/conflict_a.json'

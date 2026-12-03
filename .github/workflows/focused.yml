@@ -1,4 +1,4 @@
-name: Focused packaged alternate Shift-click verification
+name: Focused packaged Shift-click capacity verification
 on:
   push:
     branches: ['codex/menu-scoped-chooser']
@@ -43,22 +43,22 @@ jobs:
           run-id: 46515033047
           github-token: ${{ github.token }}
           path: incoming-candidate
-      - name: Reuse all twenty-four original captures and completed results
+      - name: Reuse all twenty-six original captures and completed results
         uses: actions/download-artifact@v4
         with:
-          name: samerecipe-focused-evidence-f2d9239afab89a3ee6f697197dd3fc58e2f29123
-          run-id: 47031440377
+          name: samerecipe-focused-evidence-da0cfc04be2b8de7bf8b1c1640c55f1afa8a4ae3
+          run-id: 47045169495
           github-token: ${{ github.token }}
           path: incoming-previous
       - name: Validate unchanged approved ordinary recipes and exact runtime inputs
         run: python3 scripts/focused_replace_prepare.py
-      - name: Compile only disposable alternate Shift-click probe
-        run: ./gradlew --no-daemon -p packaged-verification -PprobeCase=alternate-shift-craft compileJava
-      - name: Native nondefault selection and one eight-input Shift-click
-        run: bash scripts/focused_shift.sh
+      - name: Compile only disposable Shift-click capacity probe
+        run: ./gradlew --no-daemon -p packaged-verification -PprobeCase=shift-capacity compileJava
+      - name: Native Shift-click with room for exactly one output batch
+        run: bash scripts/focused_capacity.sh
       - name: Consolidate new originals with existing evidence without reruns
         if: always()
-        run: python3 scripts/focused_shift_collect.py
+        run: python3 scripts/focused_capacity_collect.py
       - name: Upload one named original-evidence artifact
         if: always()
         uses: actions/upload-artifact@v4
