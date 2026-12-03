@@ -56,6 +56,8 @@ public final class ProbeClient {
     private static ResourceLocation restartChoice;
     private static ResourceLocation replacementFirstChoice;
     private static ClientRecipePicker.View replacementInitial, replacementEmpty;
+    private static ResourceLocation shiftChoice;
+    private static ClientRecipePicker.View shiftInitial;
 
     @SubscribeEvent public static void pre(RenderFrameEvent.Pre e) {
         if (Boolean.getBoolean("samerecipe.focusedProbe") && initialized && !finished) mc().getToasts().clear();
@@ -94,6 +96,7 @@ public final class ProbeClient {
     }
 
     private static void sequence() {
+        if (ShiftCraftProbe.enabled()) { shiftCraftSequence(); return; }
         if (InputReplacementProbe.enabled()) { inputReplacementSequence(); return; }
         if (CompactProbe.enabled()) { compactSequence(); return; }
         if (RestartProbe.enabled()) { restartSequence(); return; }
@@ -248,6 +251,63 @@ public final class ProbeClient {
         add("server checks exact retained input and delivered output", () -> frames > 15
                 && mc().player.containerMenu.getCarried().isEmpty(), () -> command(56));
         add("finish only native input replacement case", () -> reply(56) && screenshotDone, () -> finish(true, null));
+    }
+
+    private static void shiftCraftSequence() {
+        add("connect exact packaged beta.1 for native alternate Shift-click", () -> mc().getOverlay() == null && mc().screen != null, () -> {
+            ProbeMod.provenance();
+            require(ModList.get().isLoaded("jei") && ModList.get().isLoaded("emi"), "Approved viewers must load");
+            require(mc().getWindow().getWidth() == 640 && mc().getWindow().getHeight() == 480
+                    && mc().getWindow().getGuiScale() == 2, "Expected 640x480 framebuffer and GUI scale 2");
+            connect();
+        });
+        add("prepare eight approved ordinary inputs", () -> mc().player != null && frames > 10, () -> command(60));
+        add("native pickup of eight echo shards", () -> readyEmpty(60), () -> clickSlot(10));
+        add("native deposit of eight echo shards into grid", () -> frames > 5
+                && mc().player.containerMenu.getCarried().is(Items.ECHO_SHARD)
+                && mc().player.containerMenu.getCarried().getCount() == ShiftCraftProbe.INPUTS, () -> clickSlot(1));
+        add("record current default before native alternate selection", ProbeClient::replacementFirstReady, () -> {
+            shiftInitial = view(); shiftChoice = InputReplacementProbe.opposite(view().selectedId()); command(61);
+        });
+        add("expand eight-input chooser if needed", () -> reply(61) && replacementFirstReady(), () -> {
+            if (!view().expanded()) click(ClientRecipePicker.layout().orElseThrow().trigger());
+        });
+        add("native choose the nondefault output for eight inputs", () -> replacementFirstReady() && view().expanded(),
+                () -> chooseInputFixture(shiftChoice));
+        add("server verifies nondefault selection before Shift-click", () -> replacementFirstReady()
+                && shiftChoice.equals(view().selectedId()) && view().revision() > shiftInitial.revision(), () -> command(62));
+        add("capture nondefault result before native Shift-click", () -> reply(62) && replacementFirstReady(), () -> {
+            var result = mc().player.containerMenu.getSlot(0).getItem();
+            boolean diamond = shiftChoice.equals(InputReplacementProbe.FIRST_A);
+            require(result.is(diamond ? Items.DIAMOND : Items.EMERALD) && result.getCount() == (diamond ? 2 : 3),
+                    "Client selected output differs before Shift-click");
+            require(!shiftChoice.equals(shiftInitial.selectedId()), "The chosen recipe was already the initial result");
+            checkLayout(); CHECKS.add("Native choice changed the initial recipe before an eight-input Shift-click batch");
+            move(12, 12); capture("13-packaged-alternate-shift-before.png");
+        });
+        add("hold native Shift for the output batch", () -> screenshotDone, () -> x11("keydown", "Shift_L"));
+        add("native Shift-click selected result once", () -> frames > 3 && net.minecraft.client.gui.screens.Screen.hasShiftDown(), () -> {
+            CHECKS.add("Minecraft sees the native Shift key held at the single result-slot mouse click");
+            clickResult();
+        });
+        add("release native Shift after result click", () -> frames > 3, () -> x11("keyup", "Shift_L"));
+        add("server verifies exact chosen batch and zero other output", () -> frames > 15 && replacementEmptyReady()
+                && !net.minecraft.client.gui.screens.Screen.hasShiftDown(), () -> command(63));
+        add("capture exact bulk output after native Shift-click", () -> reply(63) && replacementEmptyReady(), () -> {
+            boolean diamond = shiftChoice.equals(InputReplacementProbe.FIRST_A);
+            int wanted = ShiftCraftProbe.INPUTS * (diamond ? 2 : 3), actual = 0, total = 0;
+            for (int slot = 0; slot < mc().player.getInventory().getContainerSize(); slot++) {
+                var stack = mc().player.getInventory().getItem(slot); total += stack.getCount();
+                if (stack.is(diamond ? Items.DIAMOND : Items.EMERALD)) actual += stack.getCount();
+            }
+            require(actual == wanted && total == wanted && mc().player.containerMenu.getCarried().isEmpty(),
+                    "Client inventory differs from server-confirmed Shift-click output");
+            require(view().menuId() == shiftInitial.menuId() && view().sessionId() == shiftInitial.sessionId() && !view().visible(),
+                    "Shift batch changed menu or left stale chooser");
+            CHECKS.add("Client inventory contains exactly the selected batch output, with empty cursor/result/grid and hidden chooser");
+            move(12, 12); capture("14-packaged-alternate-shift-after.png");
+        });
+        add("finish only the native alternate Shift-click case", () -> screenshotDone, () -> finish(true, null));
     }
 
     private static boolean replacementReady() {

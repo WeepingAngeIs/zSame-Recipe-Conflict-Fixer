@@ -1,5 +1,23 @@
 # Focused packaged verification
 
+## Native alternate-output Shift-click continuation
+
+The retained packaged run 46834589675 already passed four-batch curtain Shift-click
+accounting, but its snapshot did not establish that the batch choice differed from
+the initial result. No successful scenario is rerun. The `alternate-shift-craft`
+probe closes that specific distinction with the existing approved echo-shard
+recipes: native fill with eight shards, record the current default, choose the
+opposite output, and hold native Shift for one ordinary result-slot click.
+The server requires a changed selection revision before crafting and exactly
+eight times the chosen per-craft output afterward, with no other output, input,
+cursor stack or dropped item. Two original 640x480 GUI-2 captures record before
+and after. The actual outcome belongs to the run and JSON reports.
+
+This reuses the unchanged packaged beta.1 candidate and dependency pins, plus all
+24 prior original captures from run 47031440377. Only the disposable probe is
+compiled. The earlier full matrix, input-replacement, compact overflow, persistence
+and reconnect cases do not run again. Jail/Storage and production code are untouched.
+
 This continuation reuses the exact green production JAR from commit
 `a6253107c507151b25e42be0626caee0692a0695`, run
 [46515033047](https://github.com/WeepingAngeIs/zSame-Recipe-Conflict-Fixer/actions/runs/46515033047).
